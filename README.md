@@ -16,7 +16,7 @@ pinned: false
 
 <p>
   <a href="https://github.com/matthew-rocky/Hallucination-Detection-in-LLMs"><img src="https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github&logoColor=white" /></a>
-  <a href="#"><img src="https://img.shields.io/badge/Live%20Demo-Coming%20Soon-00C7B7?style=for-the-badge&logo=render&logoColor=white" /></a>
+  <a href="https://hallucination-detection-in-ll-ms.vercel.app/"><img src="https://img.shields.io/badge/Live%20Demo-Online-00C7B7?style=for-the-badge&logo=vercel&logoColor=white" /></a>
   <a href="./Report/Report%20-%20A%20Systematization%20of%20Hallucination%20Detection%20in%20Large%20Language%20Models.pdf"><img src="https://img.shields.io/badge/Research%20Report-PDF-EF4444?style=for-the-badge&logo=adobeacrobatreader&logoColor=white" /></a>
 </p>
 
@@ -69,12 +69,13 @@ The report organizes hallucination-detection methods by detector family, evidenc
 
 ## 🚀 Live Demo
 
-> **Live demo:** Coming soon  
-> 
+> **Live demo:** [hallucination-detection-in-ll-ms.vercel.app](https://hallucination-detection-in-ll-ms.vercel.app/)
 
 ```md
-[🚀 Live Demo](soon)
+[🚀 Live Demo](https://hallucination-detection-in-ll-ms.vercel.app/)
 ```
+
+Note: the backend runs on a free Hugging Face Space, which sleeps after periods of inactivity — the first request may take up to a minute while it wakes up.
 
 ---
 
