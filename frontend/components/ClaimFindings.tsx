@@ -8,7 +8,7 @@ export function ClaimFindings({ result }: { result?: DetectorResult }) {
     return <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-slate-500">No claim-level findings returned for the selected result.</div>;
   }
   return (
-    <div className="overflow-hidden rounded-2xl border border-white/10">
+    <div className="overflow-x-auto rounded-2xl border border-white/10">
       <table className="w-full min-w-[760px] border-collapse text-left text-sm">
         <thead className="bg-white/8 text-xs uppercase tracking-[0.14em] text-slate-400">
           <tr>

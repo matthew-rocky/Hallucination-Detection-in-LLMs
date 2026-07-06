@@ -37,7 +37,7 @@ export function ResultsOverview({ result }: { result?: DetectorResult }) {
         <span className="rounded-full bg-white/8 px-3 py-1 text-xs text-slate-200">{result.method_name}</span>
         <span className="rounded-full bg-cyan-300/10 px-3 py-1 text-xs text-cyan-100">{result.implementation_status}</span>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div className={`rounded-3xl p-5 ${riskClass(String(result.risk_label))}`}>
           <div className="flex items-center gap-3">
             <GaugeCircle size={28} />

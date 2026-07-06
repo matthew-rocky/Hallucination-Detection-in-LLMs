@@ -8,7 +8,7 @@ export function ComparisonTable({ results, methods }: { results: DetectorResult[
     return <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-slate-500">No method results yet.</div>;
   }
   return (
-    <div className="overflow-hidden rounded-2xl border border-white/10">
+    <div className="overflow-x-auto rounded-2xl border border-white/10">
       <table className="w-full min-w-[780px] border-collapse text-left text-sm">
         <thead className="bg-white/8 text-xs uppercase tracking-[0.14em] text-slate-400">
           <tr>

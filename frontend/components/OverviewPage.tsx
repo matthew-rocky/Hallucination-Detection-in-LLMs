@@ -31,7 +31,7 @@ export function OverviewPage({ state, setTab, loadSample }: { state: DashboardSt
         <MetricCard icon={ShieldAlert} label="Medium risk" value={state.summary?.medium ?? 0} tone="amber" />
         <MetricCard icon={ShieldAlert} label="High risk" value={state.summary?.high ?? 0} tone="rose" />
       </div>
-      <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="glass rounded-3xl p-5">
           <div className="mb-4 flex items-center justify-between"><h2 className="text-xl font-semibold text-white">Risk distribution</h2><BarChart3 className="text-cyan-100" /></div>
           <RiskChart results={state.results} />

@@ -33,7 +33,7 @@ export function SamplesPage({
       <div className="glass rounded-3xl p-5">
         <h1 className="text-2xl font-semibold text-white">Sample Cases</h1>
         <p className="mt-1 text-sm text-slate-400">Real curated low-risk and high-risk examples from `data/sample_cases.py`.</p>
-        <div className="mt-5 grid gap-3 md:grid-cols-[1fr_260px_180px]">
+        <div className="mt-5 grid gap-3 md:grid-cols-[minmax(0,1fr)_260px_180px]">
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search samples..." className="rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm outline-none" />
           <select value={method} onChange={(e) => setMethod(e.target.value)} className="rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm outline-none"><option value="all">All methods</option>{state.methods.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}</select>
           <select value={risk} onChange={(e) => setRisk(e.target.value)} className="rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm outline-none"><option value="all">All risk</option><option value="Low">Low risk</option><option value="High">High risk</option></select>

@@ -53,7 +53,7 @@ export function AnalyzePage({
           {state.methods.map((method) => <MethodCard key={method.name} method={method} active={state.selectedMethods.includes(method.name)} onClick={() => toggleMethod(method.name)} compact />)}
         </div>
       </div>
-      <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="glass rounded-3xl p-5">
           <h2 className="text-xl font-semibold text-white">Inputs</h2>
           <div className="mt-5 grid gap-4">

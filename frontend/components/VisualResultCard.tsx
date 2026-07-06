@@ -409,7 +409,7 @@ export function VisualResultCard({ result, state }: { result: DetectorResult; st
               </div>
             </div>
           </div>
-          <div className="grid w-full gap-3 sm:grid-cols-3 xl:w-[520px]">
+          <div className="grid w-full min-w-0 gap-3 sm:grid-cols-3 xl:w-full xl:max-w-[520px]">
             <MetricTile icon={Gauge} label="Risk" value={Math.round(riskScore)} detail="Normalized score" delay={0.08} theme={theme} accented />
             <MetricTile icon={BadgeCheck} label="Confidence" value={confidence == null ? "N/A" : `${confidence}%`} detail="Backend confidence" delay={0.14} />
             <MetricTile icon={Activity} label="Claims" value={result.claim_findings?.length ?? 0} detail="Checked findings" delay={0.2} />
@@ -484,7 +484,7 @@ export function VisualResultCard({ result, state }: { result: DetectorResult; st
 
         <div className="mt-7 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
 
-        <div className="mt-7 grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
+        <div className="mt-7 grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
           <div id="result-evidence" className="scroll-mt-32"><EvidencePanel result={result} /></div>
           <div id="result-trace" className="scroll-mt-32"><TraceTimelinePanel result={result} /></div>
         </div>
