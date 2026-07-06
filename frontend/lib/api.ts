@@ -1,7 +1,9 @@
 import type { AnalyzePayload, AnalyzeResponse, FieldSpec, Health, MethodInfo, SampleCase } from "./types";
 
-export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
+export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 const BACKEND_COMMAND = "python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000";
+
+const ANALYZE_TIMEOUT_MS = 90000;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
@@ -17,6 +19,30 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       }
     });
   } catch (exc) {
+    throw new Error(`Backend offline or unreachable at ${API_BASE}. Start it with: ${BACKEND_COMMAND}`);
+  } finally {
+    window.clearTimeout(timeout);
+  }
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(text || `Request failed with ${response.status}`);
+  }
+  return response.json() as Promise<T>;
+}
+
+async function requestAnalyze<T>(path: string, init?: RequestInit): Promise<T> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), ANALYZE_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      signal: controller.signal
+    });
+  } catch (exc) {
+    if (exc instanceof DOMException && exc.name === "AbortError") {
+      throw new Error("The request timed out while waiting for the demo server. Please try again in a moment.");
+    }
     throw new Error(`Backend offline or unreachable at ${API_BASE}. Start it with: ${BACKEND_COMMAND}`);
   } finally {
     window.clearTimeout(timeout);
@@ -49,8 +75,9 @@ export function getSamplePairs() {
 }
 
 export function analyze(payload: AnalyzePayload) {
-  return request<AnalyzeResponse>("/api/analyze", {
+  return requestAnalyze<AnalyzeResponse>("/api/analyze", {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   });
 }
@@ -66,15 +93,5 @@ export async function uploadAnalyze(payload: AnalyzePayload, files: File[]) {
   form.append("sampled_answers_text", payload.sampled_answers_text);
   files.forEach((file) => form.append("files", file));
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE}/api/upload-analyze`, { method: "POST", body: form });
-  } catch {
-    throw new Error(`Backend offline or unreachable at ${API_BASE}. Start it with: python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000`);
-  }
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(text || `Request failed with ${response.status}`);
-  }
-  return response.json() as Promise<AnalyzeResponse>;
+  return requestAnalyze<AnalyzeResponse>("/api/upload-analyze", { method: "POST", body: form });
 }

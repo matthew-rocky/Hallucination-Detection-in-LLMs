@@ -1,13 +1,14 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { analyze, getFields, getHealth, getMethods, getSamplePairs, getSamples, uploadAnalyze } from "@/lib/api";
 import { fallbackFields, fallbackMethods } from "@/lib/methodFallback";
 import { normalizeRiskLabel } from "@/lib/risk";
 import type { AnalysisHistoryItem, AnalyzeResponse, DashboardState, DetectorResult, SampleCase, StudioForm, TabId } from "@/lib/types";
 import { AnalyzePage } from "./AnalyzePage";
 import { AskStudioPage } from "./AskStudioPage";
+import { ColdStartNotice } from "./ColdStartNotice";
 import { ErrorBanner } from "./ErrorBanner";
 import { LoadingState } from "./LoadingState";
 import { MethodFlowPage } from "./MethodFlowPage";
@@ -50,10 +51,22 @@ const initialState: DashboardState = {
 
 export function AppShell() {
   const [state, setState] = useState<DashboardState>(initialState);
+  const [coldStart, setColdStart] = useState(false);
+  const coldStartTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     refreshBackend();
   }, []);
+
+  const runWithColdStartNotice = async <T,>(task: () => Promise<T>): Promise<T> => {
+    coldStartTimerRef.current = window.setTimeout(() => setColdStart(true), 8000);
+    try {
+      return await task();
+    } finally {
+      window.clearTimeout(coldStartTimerRef.current);
+      setColdStart(false);
+    }
+  };
 
   const refreshBackend = async () => {
     const [healthRes, methodsRes, fieldsRes, samplesRes, pairsRes] = await Promise.allSettled([getHealth(), getMethods(), getFields(), getSamples(), getSamplePairs()]);
@@ -121,7 +134,9 @@ export function AppShell() {
     }
     setState((s) => ({ ...s, loading: true, error: "" }));
     try {
-      const response = state.uploadedFiles.length ? await uploadAnalyze(payload, state.uploadedFiles) : await analyze(payload);
+      const response = await runWithColdStartNotice(() =>
+        state.uploadedFiles.length ? uploadAnalyze(payload, state.uploadedFiles) : analyze(payload)
+      );
       commitAnalysisResponse(response, undefined, state.loadedSample?.id, state.activeTab === "compareDetectors");
     } catch (exc) {
       setState((s) => ({ ...s, loading: false, error: exc instanceof Error ? exc.message : "Analysis failed." }));
@@ -151,15 +166,17 @@ export function AppShell() {
     if (!state.backendOnline) return;
     setState((s) => ({ ...s, activeTab: "askQuick", mode: "quick", selectedMethods: [method], loadedSample: sample, loading: true, error: "" }));
     try {
-      const response = await analyze({
-        mode: "quick",
-        selected_methods: [method],
-        question: sample.question,
-        answer: sample.answer,
-        source_text: sample.source_text,
-        evidence_text: sample.evidence_text,
-        sampled_answers_text: sample.answer_samples || ""
-      });
+      const response = await runWithColdStartNotice(() =>
+        analyze({
+          mode: "quick",
+          selected_methods: [method],
+          question: sample.question,
+          answer: sample.answer,
+          source_text: sample.source_text,
+          evidence_text: sample.evidence_text,
+          sampled_answers_text: sample.answer_samples || ""
+        })
+      );
       commitAnalysisResponse(response, sample.question, sample.id);
     } catch (exc) {
       setState((s) => ({ ...s, loading: false, error: exc instanceof Error ? exc.message : "Sample analysis failed." }));
@@ -253,6 +270,7 @@ export function AppShell() {
           </motion.div>
         </AnimatePresence>
       </div>
+      <ColdStartNotice show={coldStart} />
     </main>
   );
 }
