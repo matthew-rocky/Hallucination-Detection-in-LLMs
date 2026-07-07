@@ -4,7 +4,7 @@ import { Activity, BookOpen, Bot, FileDown, FlaskConical, GitBranch, LayoutDashb
 import { normalizeRiskLabel } from "@/lib/risk";
 import type { DashboardState, TabId } from "@/lib/types";
 
-const tabs: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
+export const tabs: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "askQuick", label: "ASK Quick Mode", icon: Bot },
   { id: "compareDetectors", label: "Compare Detectors", icon: FlaskConical },

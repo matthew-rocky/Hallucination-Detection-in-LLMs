@@ -13,6 +13,7 @@ import { ErrorBanner } from "./ErrorBanner";
 import { LoadingState } from "./LoadingState";
 import { MethodFlowPage } from "./MethodFlowPage";
 import { MethodLibraryPage } from "./MethodLibraryPage";
+import { MobileNav } from "./MobileNav";
 import { OverviewPage } from "./OverviewPage";
 import { ReportPage } from "./ReportPage";
 import { ResultsPage } from "./ResultsPage";
@@ -52,6 +53,7 @@ const initialState: DashboardState = {
 export function AppShell() {
   const [state, setState] = useState<DashboardState>(initialState);
   const [coldStart, setColdStart] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const coldStartTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -261,7 +263,7 @@ export function AppShell() {
     <main className="relative z-10 flex min-h-screen w-full gap-5 p-3 md:p-5">
       <Sidebar activeTab={state.activeTab} onTabChange={setTab} state={state} onRunSample={quickLoadSample} />
       <div className="min-w-0 flex-1 space-y-5">
-        <TopStatusBar online={state.backendOnline} methodCount={state.methods.length} mode={state.mode} selectedCount={state.selectedMethods.length} />
+        <TopStatusBar online={state.backendOnline} methodCount={state.methods.length} mode={state.mode} selectedCount={state.selectedMethods.length} onOpenMenu={() => setMobileNavOpen(true)} />
         <ErrorBanner message={state.error} offline={!state.backendOnline} />
         {state.loading && <LoadingState />}
         <AnimatePresence mode="wait">
@@ -270,6 +272,14 @@ export function AppShell() {
           </motion.div>
         </AnimatePresence>
       </div>
+      <MobileNav
+        open={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+        activeTab={state.activeTab}
+        onTabChange={setTab}
+        state={state}
+        onRunSample={quickLoadSample}
+      />
       <ColdStartNotice show={coldStart} />
     </main>
   );
