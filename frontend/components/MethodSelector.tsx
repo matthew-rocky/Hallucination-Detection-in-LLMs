@@ -24,7 +24,7 @@ export function MethodSelector({
   };
 
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
       {methods.map((method, index) => {
         const active = selected.includes(method.name);
         return (

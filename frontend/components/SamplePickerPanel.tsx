@@ -85,15 +85,15 @@ export function SamplePickerPanel({
           <div className="flex items-center gap-3"><p className="text-xs text-slate-500">{methodSpecific.length ? "Filtered to selected method" : "Showing all methods"}</p><button onClick={onClose} className="rounded-full bg-white/10 p-2 text-white hover:bg-white/15"><X size={18} /></button></div>
         </div>
         <div className="min-h-0 flex-1 overflow-auto pr-1">
-          <div className="grid gap-5 2xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 2xl:grid-cols-2">
             <div>
               <h4 className="mb-3 flex items-center gap-2 text-sm font-semibold text-emerald-100"><ShieldCheck size={16} /> LOW-RISK SAMPLES</h4>
-              <div className="grid gap-3 xl:grid-cols-2">{low.map((sample) => <PickerCard key={sample.id} sample={sample} methods={methods} onLoad={() => onLoad(sample)} onRun={() => onRun(sample)} />)}</div>
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">{low.map((sample) => <PickerCard key={sample.id} sample={sample} methods={methods} onLoad={() => onLoad(sample)} onRun={() => onRun(sample)} />)}</div>
               {!low.length && <p className="rounded-2xl bg-white/5 p-4 text-sm text-slate-500">No low-risk samples match the current method filter.</p>}
             </div>
             <div>
               <h4 className="mb-3 flex items-center gap-2 text-sm font-semibold text-rose-100"><ShieldX size={16} /> HIGH-RISK SAMPLES</h4>
-              <div className="grid gap-3 xl:grid-cols-2">{high.map((sample) => <PickerCard key={sample.id} sample={sample} methods={methods} onLoad={() => onLoad(sample)} onRun={() => onRun(sample)} />)}</div>
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">{high.map((sample) => <PickerCard key={sample.id} sample={sample} methods={methods} onLoad={() => onLoad(sample)} onRun={() => onRun(sample)} />)}</div>
               {!high.length && <p className="rounded-2xl bg-white/5 p-4 text-sm text-slate-500">No high-risk samples match the current method filter.</p>}
             </div>
           </div>

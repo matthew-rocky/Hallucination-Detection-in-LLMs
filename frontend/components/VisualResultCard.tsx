@@ -208,7 +208,7 @@ function ClaimFindingCard({ claim, index }: { claim: RecordValue; index: number 
         <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold ${visual.cls}`}><Icon size={13} /> {status}</span>
       </div>
       <p className="mt-4 text-base leading-7 text-slate-100">{readableRecord(claim, ["claim", "text", "statement"], 360)}</p>
-      <div className="mt-4 grid gap-3 text-sm md:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
         <div className="rounded-2xl bg-white/[0.045] p-3"><p className="text-xs uppercase tracking-[0.14em] text-slate-500">Score</p><p className="mt-1 font-semibold text-white">{textValue(claim.score ?? claim.risk_score ?? claim.confidence, "N/A")}</p></div>
         <div className="rounded-2xl bg-white/[0.045] p-3"><p className="text-xs uppercase tracking-[0.14em] text-slate-500">Evidence</p><p className="mt-1 line-clamp-3 leading-6 text-slate-300">{readableRecord(claim, ["evidence", "source_snippet", "matched_text", "best_match"], 220)}</p></div>
       </div>
@@ -346,7 +346,7 @@ function TechnicalMetadata({ result }: { result: DetectorResult }) {
   return (
     <details className="glass-panel-ai rounded-3xl border border-white/10 bg-white/[0.035] p-6 shadow-xl backdrop-blur-xl">
       <summary className="flex cursor-pointer items-center gap-2 text-base font-bold text-white"><Braces size={18} /> Technical metadata</summary>
-      <div className="mt-5 grid gap-3 md:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="rounded-2xl bg-slate-950/45 p-4 text-sm text-slate-300"><Clock3 size={16} className="mb-2 text-cyan-100" /> Runtime: {result.latency_ms == null ? "N/A" : `${result.latency_ms} ms`}</div>
         <div className="rounded-2xl bg-slate-950/45 p-4 text-sm text-slate-300">Available: {String(result.available)}</div>
         <div className="rounded-2xl bg-slate-950/45 p-4 text-sm text-slate-300">Runtime status: {result.runtime_status ?? "N/A"}</div>
@@ -409,7 +409,7 @@ export function VisualResultCard({ result, state }: { result: DetectorResult; st
               </div>
             </div>
           </div>
-          <div className="grid w-full min-w-0 gap-3 sm:grid-cols-3 xl:w-full xl:max-w-[520px]">
+          <div className="grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-3 xl:w-full xl:max-w-[520px]">
             <MetricTile icon={Gauge} label="Risk" value={Math.round(riskScore)} detail="Normalized score" delay={0.08} theme={theme} accented />
             <MetricTile icon={BadgeCheck} label="Confidence" value={confidence == null ? "N/A" : `${confidence}%`} detail="Backend confidence" delay={0.14} />
             <MetricTile icon={Activity} label="Claims" value={result.claim_findings?.length ?? 0} detail="Checked findings" delay={0.2} />
@@ -430,7 +430,7 @@ export function VisualResultCard({ result, state }: { result: DetectorResult; st
           ))}
         </div>
 
-        <div id="result-overview" className="mt-7 scroll-mt-32 grid gap-6 xl:grid-cols-[420px_minmax(0,1fr)] 2xl:grid-cols-[440px_minmax(0,1fr)]">
+        <div id="result-overview" className="mt-7 scroll-mt-32 grid grid-cols-1 gap-6 xl:grid-cols-[420px_minmax(0,1fr)] 2xl:grid-cols-[440px_minmax(0,1fr)]">
           <div className="space-y-5">
             <RiskGauge score={riskScore} theme={theme} />
             <div className="glass-panel-ai rounded-3xl border border-white/10 bg-white/[0.045] p-5 shadow-xl backdrop-blur-xl">
@@ -441,7 +441,7 @@ export function VisualResultCard({ result, state }: { result: DetectorResult; st
             </div>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="glass-panel-ai rounded-3xl border border-white/10 bg-white/[0.045] p-6 shadow-xl backdrop-blur-xl transition hover:border-cyan-300/25">
               <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-cyan-200"><FileSearch size={15} /> Question</p>
               <p className="text-base leading-8 text-slate-200">{short(state.question, 560)}</p>
@@ -476,7 +476,7 @@ export function VisualResultCard({ result, state }: { result: DetectorResult; st
               <span className="rounded-full border border-violet-300/25 bg-violet-400/10 px-3 py-1 text-violet-100">{statusCounts.insufficient} insufficient</span>
             </div>
           </div>
-          <div className="mt-5 grid gap-4 xl:grid-cols-2 2xl:grid-cols-3">
+          <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
             {claims.map((claim, index) => <ClaimFindingCard key={index} claim={claim} index={index} />)}
             {!claims.length && <div className="rounded-3xl border border-white/10 bg-slate-950/45 p-5 text-base text-slate-400">No claim-level records were returned by this method.</div>}
           </div>
@@ -484,7 +484,7 @@ export function VisualResultCard({ result, state }: { result: DetectorResult; st
 
         <div className="mt-7 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
 
-        <div className="mt-7 grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+        <div className="mt-7 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
           <div id="result-evidence" className="scroll-mt-32"><EvidencePanel result={result} /></div>
           <div id="result-trace" className="scroll-mt-32"><TraceTimelinePanel result={result} /></div>
         </div>

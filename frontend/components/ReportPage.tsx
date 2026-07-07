@@ -228,7 +228,7 @@ export function ReportPage({ state, setTab }: { state: DashboardState; setTab: (
         </p>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
         <SummaryCard title="Detectors" value={state.results.length} detail={multiple ? "Compared in latest run" : "Single selected detector"} icon={Gauge} />
         <SummaryCard title="Highest risk" value={highest ? scoreText(highest.risk_score) : "N/A"} detail={highest ? `${highest.method_name} - ${highest.risk_label}` : "N/A"} icon={ShieldAlert} result={highest} />
         <SummaryCard title="Lowest risk" value={lowest ? scoreText(lowest.risk_score) : "N/A"} detail={lowest ? `${lowest.method_name} - ${lowest.risk_label}` : "N/A"} icon={ShieldCheck} result={lowest} />
@@ -242,7 +242,7 @@ export function ReportPage({ state, setTab }: { state: DashboardState; setTab: (
 
       <section className="space-y-4">
         <h2 className="flex items-center gap-2 text-xl font-semibold text-white"><FileText className="text-cyan-100" size={20} /> Method-by-method results</h2>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {ranked.map((result) => <MethodResultCard key={result.method_name} result={result} />)}
         </div>
       </section>
@@ -252,7 +252,7 @@ export function ReportPage({ state, setTab }: { state: DashboardState; setTab: (
         <ComparisonTable results={state.results} methods={state.methods} />
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <section className="glass rounded-3xl p-5">
           <h2 className="text-xl font-semibold text-white">Key disagreements</h2>
           <div className="mt-4 space-y-3 text-sm leading-7 text-slate-300">
@@ -286,12 +286,12 @@ export function ReportPage({ state, setTab }: { state: DashboardState; setTab: (
 
       <section className="glass rounded-3xl p-5">
         <h2 className="text-xl font-semibold text-white">Evidence and citation summary</h2>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="rounded-2xl bg-white/5 p-4"><p className="text-xs uppercase tracking-[0.16em] text-slate-500">Evidence records</p><p className="mt-2 text-2xl font-semibold text-white">{evidenceCount}</p></div>
           <div className="rounded-2xl bg-white/5 p-4"><p className="text-xs uppercase tracking-[0.16em] text-slate-500">Citations</p><p className="mt-2 text-2xl font-semibold text-white">{citationCount}</p></div>
           <div className="rounded-2xl bg-white/5 p-4"><p className="text-xs uppercase tracking-[0.16em] text-slate-500">Claims checked</p><p className="mt-2 text-2xl font-semibold text-white">{state.summary?.claims_checked ?? claims.length}</p></div>
         </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
           {state.results.filter((result) => result.evidence_used).map((result) => (
             <p key={result.method_name} className="rounded-2xl bg-slate-950/35 p-3 text-xs leading-6 text-slate-400"><b className="text-slate-200">{result.method_name}:</b> {result.evidence_used}</p>
           ))}

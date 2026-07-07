@@ -20,7 +20,7 @@ export function OverviewPage({ state, setTab, loadSample }: { state: DashboardSt
           <button onClick={() => setTab("compareDetectors")} className="rounded-2xl bg-fuchsia-300/15 px-5 py-3 text-sm font-semibold text-fuchsia-100">Compare detectors</button>
         </div>
       </section>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard icon={Sparkles} label="Backend status" value={state.backendOnline ? "Online" : "Offline"} detail={state.backendOnline ? "FastAPI connected" : "UI fallback metadata active"} tone={state.backendOnline ? "green" : "rose"} />
         <MetricCard icon={Gauge} label="Methods available" value={state.methods.length} detail="All detector families visible" tone="cyan" />
         <MetricCard icon={Bot} label="Selected methods" value={state.selectedMethods.length} detail={state.mode === "quick" ? "ASK Quick Mode" : "Compare Detectors"} tone="purple" />

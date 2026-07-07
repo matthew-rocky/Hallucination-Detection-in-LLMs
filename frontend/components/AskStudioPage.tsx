@@ -62,12 +62,12 @@ export function AskStudioPage({
           <button onClick={() => setTab("samples")} className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-semibold text-white hover:bg-white/15">Open Samples page</button>
         </div>
 
-        <div className="mt-5 grid gap-3">
+        <div className="mt-5 grid grid-cols-1 gap-3">
           <textarea value={state.question} onChange={(e) => setField("question", e.target.value)} placeholder="Question / prompt" className="min-h-28 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none transition focus:border-cyan-300/60" />
           <textarea value={state.answer} onChange={(e) => setField("answer", e.target.value)} placeholder="LLM answer to evaluate" className="min-h-40 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none transition focus:border-cyan-300/60" />
           <details className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl">
             <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-white"><SlidersHorizontal size={16} /> Optional source, evidence, and sampled answers</summary>
-            <div className="mt-4 grid gap-3 xl:grid-cols-3">
+            <div className="mt-4 grid grid-cols-1 gap-3 xl:grid-cols-3">
               <textarea value={state.source_text} onChange={(e) => setField("source_text", e.target.value)} placeholder="Source text" className="min-h-32 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none" />
               <textarea value={state.evidence_text} onChange={(e) => setField("evidence_text", e.target.value)} placeholder="Evidence text" className="min-h-32 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none" />
               <textarea value={state.sampled_answers_text} onChange={(e) => setField("sampled_answers_text", e.target.value)} placeholder="Sampled answers" className="min-h-32 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none" />

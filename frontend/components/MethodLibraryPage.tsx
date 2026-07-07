@@ -23,7 +23,7 @@ export function MethodLibraryPage({ state }: { state: DashboardState }) {
       <div className="glass rounded-3xl p-5">
         <h1 className="text-2xl font-semibold text-white">Method Library</h1>
         <p className="mt-1 text-sm text-slate-400">{state.backendOnline ? "Loaded from FastAPI metadata." : "Backend offline: showing local fallback metadata until FastAPI is started."}</p>
-        <div className="mt-5 grid gap-3 md:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
           <select value={family} onChange={(e) => setFamily(e.target.value)} className="rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm outline-none">
             <option value="all">All families</option>
             {families.map((item) => <option key={item} value={item}>{item}</option>)}
@@ -38,7 +38,7 @@ export function MethodLibraryPage({ state }: { state: DashboardState }) {
           </select>
         </div>
       </div>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {filtered.map((m) => <MethodCard key={m.name} method={m} />)}
       </div>
     </div>

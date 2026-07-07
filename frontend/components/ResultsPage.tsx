@@ -41,7 +41,7 @@ export function ResultsPage({
       {other.length > 0 && (
         <div className="glass rounded-3xl p-5">
           <h2 className="text-xl font-semibold text-white">Other method results</h2>
-          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {other.map((item) => (
               <button key={item.method_name} onClick={() => setSelectedResult(item.method_name)} className="rounded-2xl border border-white/10 bg-white/[0.05] p-4 text-left transition hover:border-cyan-300/35 hover:bg-white/[0.075]">
                 <div className="flex items-center justify-between gap-2"><p className="line-clamp-1 text-sm font-semibold text-white">{item.method_name}</p><RiskBadge label={item.risk_label} /></div>

@@ -49,7 +49,7 @@ export function AnalyzePage({
             Select two or more detector methods to compare behavior, risk scoring, confidence, and evidence handling.
           </div>
         )}
-        <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           {state.methods.map((method) => <MethodCard key={method.name} method={method} active={state.selectedMethods.includes(method.name)} onClick={() => toggleMethod(method.name)} compact />)}
         </div>
       </div>

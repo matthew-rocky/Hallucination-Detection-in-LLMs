@@ -15,7 +15,7 @@ export function EvidencePanel({ result }: { result?: DetectorResult }) {
   const evidence = result?.evidence ?? [];
   const citations = result?.citations ?? [];
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
         <h3 className="mb-4 flex items-center gap-2 font-semibold text-white"><Quote size={18} /> Evidence used</h3>
         {evidence.length ? (

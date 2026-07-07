@@ -46,14 +46,14 @@ export function SamplesPage({
       )}
       <section className="space-y-4">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-emerald-100"><ShieldCheck size={18} /> LOW-RISK SAMPLES</h2>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {low.map((sample) => <SampleCard key={sample.id} sample={sample} onLoadAsk={() => loadSample(sample, "askQuick")} onLoadCompareDetectors={() => loadSample(sample, "compareDetectors")} onRun={() => runSample(sample)} />)}
         </div>
         {!low.length && state.samples.length > 0 && <p className="rounded-2xl bg-white/5 p-4 text-sm text-slate-500">No low-risk samples match the current filters.</p>}
       </section>
       <section className="space-y-4">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-rose-100"><ShieldX size={18} /> HIGH-RISK SAMPLES</h2>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {high.map((sample) => <SampleCard key={sample.id} sample={sample} onLoadAsk={() => loadSample(sample, "askQuick")} onLoadCompareDetectors={() => loadSample(sample, "compareDetectors")} onRun={() => runSample(sample)} />)}
         </div>
         {!high.length && state.samples.length > 0 && <p className="rounded-2xl bg-white/5 p-4 text-sm text-slate-500">No high-risk samples match the current filters.</p>}

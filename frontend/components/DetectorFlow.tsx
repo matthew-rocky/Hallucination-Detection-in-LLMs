@@ -796,7 +796,7 @@ function FlowCanvas({ selectedMethod }: { selectedMethod: string }) {
               </div>
             </div>
             <p className="mt-4 max-w-5xl text-sm leading-7 text-slate-300">{flow.explanation}</p>
-            <div className="mt-4 grid gap-3 md:grid-cols-3">
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
               <div className="rounded-2xl bg-white/5 p-3">
                 <p className="text-xs uppercase tracking-[0.16em] text-slate-500">Required inputs</p>
                 <p className="mt-2 text-sm text-slate-200">{flow.requiredInputs.join(", ")}</p>
