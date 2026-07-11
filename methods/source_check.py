@@ -255,6 +255,7 @@ def run_source(
             claim,
             hits[: min(len(hits), 6)],
             compare_claim=matching_claims[claim_index],
+            question=question,
         )
         assessment = _map_assessment(grounding)
         best_hit = grounding.get("best_hit") or {}

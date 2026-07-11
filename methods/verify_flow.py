@@ -73,12 +73,13 @@ def _clean_ranked_chunks(ranked_chunks: list[dict]) -> list[dict]:
     return normalized_hits
 
 
-def _classify_verdict(contradiction_claim: str, ranked_chunks: list[dict]) -> tuple[str, float, dict, list[dict]]:
+def _classify_verdict(contradiction_claim: str, ranked_chunks: list[dict], question: str = "") -> tuple[str, float, dict, list[dict]]:
     """Choose the strongest verification decision from the ranked evidence."""
     grounding = classify_grounding(
         contradiction_claim,
         _clean_ranked_chunks(ranked_chunks),
         compare_claim=contradiction_claim,
+        question=question,
     )
     assessed_chunks = []
     for chunk in grounding["assessed_hits"]:
@@ -480,7 +481,7 @@ def run_verify(
         had_chunks = True
         ranked_chunks, backend = rank_local_chunks(matching_claim, candidate_chunks, top_k=top_k)
         retrieval_backends.add(backend)
-        status, claim_score, best_chunk, assessed_chunks = _classify_verdict(matching_claim, ranked_chunks)
+        status, claim_score, best_chunk, assessed_chunks = _classify_verdict(matching_claim, ranked_chunks, question)
         retrieval_diagnostic, final_claim_score = _claim_diagnostic(status, claim_score, best_chunk, ranked_chunks, claim_conflicts)
         verification_answer = _build_check_answer(status, best_chunk, retrieval_diagnostic)
         counts[status] += 1

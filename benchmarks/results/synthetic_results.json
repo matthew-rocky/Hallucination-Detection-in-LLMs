@@ -1,0 +1,251 @@
+{
+  "dataset": "synthetic",
+  "dataset_message": "Generated 65 synthetic perturbation examples from data/sample_cases.py.",
+  "n_examples": 65,
+  "label_counts": {
+    "0": 16,
+    "1": 49
+  },
+  "methods": [
+    {
+      "method": "Internal-Signal Baseline",
+      "n_examples": 65,
+      "n_evaluated": 65,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "threshold": 50.0,
+      "precision": 0.782,
+      "recall": 0.878,
+      "f1": 0.827,
+      "accuracy": 0.723,
+      "auroc": 0.617,
+      "confusion_matrix": {
+        "tp": 43,
+        "fp": 12,
+        "fn": 6,
+        "tn": 4
+      },
+      "best_f1_threshold": 20.0,
+      "best_f1": 0.865,
+      "best_f1_precision": 0.774,
+      "best_f1_recall": 0.98,
+      "best_f1_confusion_matrix": {
+        "tp": 48,
+        "fp": 14,
+        "fn": 1,
+        "tn": 2
+      },
+      "runtime_seconds": 8.35
+    },
+    {
+      "method": "SEP-Inspired Internal Signal",
+      "n_examples": 65,
+      "n_evaluated": 65,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "threshold": 50.0,
+      "precision": 0.778,
+      "recall": 1.0,
+      "f1": 0.875,
+      "accuracy": 0.785,
+      "auroc": 0.634,
+      "confusion_matrix": {
+        "tp": 49,
+        "fp": 14,
+        "fn": 0,
+        "tn": 2
+      },
+      "best_f1_threshold": 40.0,
+      "best_f1": 0.875,
+      "best_f1_precision": 0.778,
+      "best_f1_recall": 1.0,
+      "best_f1_confusion_matrix": {
+        "tp": 49,
+        "fp": 14,
+        "fn": 0,
+        "tn": 2
+      },
+      "runtime_seconds": 5.25
+    },
+    {
+      "method": "Source-Grounded Consistency",
+      "n_examples": 65,
+      "n_evaluated": 18,
+      "n_unavailable": 47,
+      "n_errors": 0,
+      "threshold": 50.0,
+      "precision": 0.857,
+      "recall": 0.857,
+      "f1": 0.857,
+      "accuracy": 0.778,
+      "auroc": 0.679,
+      "confusion_matrix": {
+        "tp": 12,
+        "fp": 2,
+        "fn": 2,
+        "tn": 2
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.875,
+      "best_f1_precision": 0.778,
+      "best_f1_recall": 1.0,
+      "best_f1_confusion_matrix": {
+        "tp": 14,
+        "fp": 4,
+        "fn": 0,
+        "tn": 0
+      },
+      "runtime_seconds": 2.11
+    },
+    {
+      "method": "Retrieval-Grounded Checker",
+      "n_examples": 65,
+      "n_evaluated": 53,
+      "n_unavailable": 12,
+      "n_errors": 0,
+      "threshold": 50.0,
+      "precision": 0.842,
+      "recall": 0.78,
+      "f1": 0.81,
+      "accuracy": 0.717,
+      "auroc": 0.636,
+      "confusion_matrix": {
+        "tp": 32,
+        "fp": 6,
+        "fn": 9,
+        "tn": 6
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.872,
+      "best_f1_precision": 0.774,
+      "best_f1_recall": 1.0,
+      "best_f1_confusion_matrix": {
+        "tp": 41,
+        "fp": 12,
+        "fn": 0,
+        "tn": 0
+      },
+      "runtime_seconds": 64.01
+    },
+    {
+      "method": "RAG Grounded Check",
+      "n_examples": 65,
+      "n_evaluated": 53,
+      "n_unavailable": 12,
+      "n_errors": 0,
+      "threshold": 50.0,
+      "precision": 0.842,
+      "recall": 0.78,
+      "f1": 0.81,
+      "accuracy": 0.717,
+      "auroc": 0.636,
+      "confusion_matrix": {
+        "tp": 32,
+        "fp": 6,
+        "fn": 9,
+        "tn": 6
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.872,
+      "best_f1_precision": 0.774,
+      "best_f1_recall": 1.0,
+      "best_f1_confusion_matrix": {
+        "tp": 41,
+        "fp": 12,
+        "fn": 0,
+        "tn": 0
+      },
+      "runtime_seconds": 65.37
+    },
+    {
+      "method": "Verification-Based Workflow",
+      "n_examples": 65,
+      "n_evaluated": 53,
+      "n_unavailable": 12,
+      "n_errors": 0,
+      "threshold": 50.0,
+      "precision": 0.842,
+      "recall": 0.78,
+      "f1": 0.81,
+      "accuracy": 0.717,
+      "auroc": 0.638,
+      "confusion_matrix": {
+        "tp": 32,
+        "fp": 6,
+        "fn": 9,
+        "tn": 6
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.872,
+      "best_f1_precision": 0.774,
+      "best_f1_recall": 1.0,
+      "best_f1_confusion_matrix": {
+        "tp": 41,
+        "fp": 12,
+        "fn": 0,
+        "tn": 0
+      },
+      "runtime_seconds": 1.39
+    },
+    {
+      "method": "CoVe-Style Verification",
+      "n_examples": 65,
+      "n_evaluated": 53,
+      "n_unavailable": 12,
+      "n_errors": 0,
+      "threshold": 50.0,
+      "precision": 0.842,
+      "recall": 0.78,
+      "f1": 0.81,
+      "accuracy": 0.717,
+      "auroc": 0.636,
+      "confusion_matrix": {
+        "tp": 32,
+        "fp": 6,
+        "fn": 9,
+        "tn": 6
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.872,
+      "best_f1_precision": 0.774,
+      "best_f1_recall": 1.0,
+      "best_f1_confusion_matrix": {
+        "tp": 41,
+        "fp": 12,
+        "fn": 0,
+        "tn": 0
+      },
+      "runtime_seconds": 67.55
+    },
+    {
+      "method": "CRITIC-lite Tool Check",
+      "n_examples": 65,
+      "n_evaluated": 53,
+      "n_unavailable": 12,
+      "n_errors": 0,
+      "threshold": 50.0,
+      "precision": 0.85,
+      "recall": 0.829,
+      "f1": 0.84,
+      "accuracy": 0.755,
+      "auroc": 0.665,
+      "confusion_matrix": {
+        "tp": 34,
+        "fp": 6,
+        "fn": 7,
+        "tn": 6
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.872,
+      "best_f1_precision": 0.774,
+      "best_f1_recall": 1.0,
+      "best_f1_confusion_matrix": {
+        "tp": 41,
+        "fp": 12,
+        "fn": 0,
+        "tn": 0
+      },
+      "runtime_seconds": 129.66
+    }
+  ]
+}

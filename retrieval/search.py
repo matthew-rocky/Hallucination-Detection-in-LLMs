@@ -63,11 +63,12 @@ def _evidence_from_hit(hit: dict) -> dict[str, Any]:
     }
 
 
-def _assess_hit(comparison_text: str, hit: dict[str, Any]) -> dict[str, Any]:
+def _assess_hit(comparison_text: str, hit: dict[str, Any], question: str = "") -> dict[str, Any]:
     lexical_score = lexical_overlap(comparison_text, hit["text"])
     assessment = assess_claim_evidence(
         comparison_text,
         hit["text"],
+        question=question,
         semantic_score=float(hit.get("score", 0.0)),
         lexical_score=lexical_score,
         token_coverage_score=token_coverage(comparison_text, hit["text"]),
@@ -96,6 +97,7 @@ def classify_grounding(
     hits: list[dict],
     *,
     compare_claim: str | None = None,
+    question: str = "",
 ) -> dict[str, Any]:
     """Assign a support verdict to one claim using retrieved chunks."""
     if not hits:
@@ -109,7 +111,7 @@ def classify_grounding(
         }
 
     comparison_text = safe_text(compare_claim) or claim
-    assessed_hits = [_assess_hit(comparison_text, hit) for hit in hits]
+    assessed_hits = [_assess_hit(comparison_text, hit, question) for hit in hits]
     contradiction_hits = [item for item in assessed_hits if item["grounding_status"] == "contradicted"]
     strong_contras = [item for item in contradiction_hits if item.get("decisive_contradiction")]
     support_hits = [item for item in assessed_hits if item["grounding_status"] in SUPPORT_STATUSES]
@@ -148,7 +150,7 @@ def classify_grounding(
 
     # Bundle weak hits.
     aggregate_hit = build_aggregate_hit(hits[: min(len(hits), 4)])
-    aggregate_assessment = _assess_hit(comparison_text, aggregate_hit) if aggregate_hit is not None else None
+    aggregate_assessment = _assess_hit(comparison_text, aggregate_hit, question) if aggregate_hit is not None else None
     if aggregate_assessment and aggregate_assessment["grounding_status"] in SUPPORT_STATUSES:
         status = aggregate_assessment["grounding_status"]
         reason = aggregate_assessment["reason"]
@@ -202,7 +204,7 @@ def ground_answer(
     for claim in claims:
         query = match_claim(claim, question)
         hits = index.search(query, top_k=top_k)
-        grounding = classify_grounding(claim, hits, compare_claim=query)
+        grounding = classify_grounding(claim, hits, compare_claim=query, question=question)
         count_status = COUNT_STATUS_MAP.get(grounding["status"], "insufficient evidence")
         counts[count_status] += 1
         best_hit = grounding["best_hit"]

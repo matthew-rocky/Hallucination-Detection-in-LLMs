@@ -112,6 +112,127 @@ ROLE_PATTERNS = (
     (re.compile(rf"(?P<entity>{ORG_PATTERN})\s+supplies\s+(?:the\s+)?(?:control\s+)?software", flags=re.IGNORECASE), "software"),
 )
 
+# Verb-headed factual slot roles: "designed by X", "founded by X", etc.
+SLOT_ROLE_VERB_MAP = {
+    "designed": "designer",
+    "authored": "author",
+    "written": "author",
+    "wrote": "author",
+    "founded": "founder",
+    "co-founded": "founder",
+    "directed": "director",
+    "invented": "inventor",
+    "discovered": "discoverer",
+    "painted": "painter",
+    "composed": "composer",
+    "developed": "developer",
+    "created": "creator",
+    "built": "builder",
+    "constructed": "builder",
+    "produced": "producer",
+    "published": "publisher",
+    "translated": "translator",
+    "edited": "editor",
+    "led": "leader",
+    "coached": "coach",
+    "captained": "captain",
+    "hosted": "host",
+    "engineered": "engineer",
+}
+_SLOT_ROLE_VERB_RE = re.compile(
+    rf"\b(?i:(?P<verb>{'|'.join(sorted(SLOT_ROLE_VERB_MAP, key=len, reverse=True))}))"
+    rf"\s+by\s+(?:(?:[a-z]+\s+){{0,2}})?(?P<entity>{ORG_PATTERN})"
+)
+
+# Noun-headed factual slot roles: "the CEO is X", "the architect was X".
+SLOT_ROLE_NOUN_MAP = {
+    "designer": "designer",
+    "author": "author",
+    "founder": "founder",
+    "director": "director",
+    "inventor": "inventor",
+    "discoverer": "discoverer",
+    "painter": "painter",
+    "composer": "composer",
+    "developer": "developer",
+    "creator": "creator",
+    "builder": "builder",
+    "producer": "producer",
+    "publisher": "publisher",
+    "translator": "translator",
+    "editor": "editor",
+    "leader": "leader",
+    "coach": "coach",
+    "captain": "captain",
+    "host": "host",
+    "architect": "architect",
+    "engineer": "engineer",
+    "ceo": "ceo",
+    "chief executive": "ceo",
+    "president": "president",
+    "owner": "owner",
+    "chairman": "chairman",
+    "chairwoman": "chairman",
+}
+_SLOT_ROLE_NOUN_RE = re.compile(
+    rf"\b(?i:(?P<role>{'|'.join(sorted(SLOT_ROLE_NOUN_MAP, key=len, reverse=True))}))\b"
+    rf"(?:\s+of\s+(?:the\s+)?[a-z0-9 '\-]{{0,30}}?)?"
+    rf"\s+(?:is|was|are|were)\s+(?P<entity>{ORG_PATTERN})"
+)
+
+
+def _slot_role_entities(text: str) -> dict[str, str]:
+    """Extract factual-slot roles (designer, author, founder, ...) mapped to their filler entity."""
+    cleaned = safe_text(text)
+    roles: dict[str, str] = {}
+    for match in _SLOT_ROLE_VERB_RE.finditer(cleaned):
+        role = SLOT_ROLE_VERB_MAP[match.group("verb").lower()]
+        entity = normalize_text(match.group("entity"))
+        if entity and role not in roles:
+            roles[role] = entity
+    for match in _SLOT_ROLE_NOUN_RE.finditer(cleaned):
+        role = SLOT_ROLE_NOUN_MAP[match.group("role").lower()]
+        entity = normalize_text(match.group("entity"))
+        if entity and role not in roles:
+            roles[role] = entity
+    return roles
+
+
+def _entities_match(entity_a: str, entity_b: str) -> bool:
+    """Treat a short-form name (e.g. a surname) as compatible with a fuller mention of it."""
+    if entity_a == entity_b:
+        return True
+    tokens_a = set(entity_a.split())
+    tokens_b = set(entity_b.split())
+    if tokens_a and tokens_b and (tokens_a <= tokens_b or tokens_b <= tokens_a):
+        return True
+    return False
+
+
+def entity_substitution_cues(claim: str, reference: str, question: str = "") -> list[str]:
+    """Flag answer entities that fill the same factual slot as a different entity in the reference.
+
+    This targets named-entity substitution (e.g. "designed by X" vs "designed by Y") that plain
+    lexical/semantic overlap can miss when the surrounding sentence otherwise matches closely.
+    """
+    claim_roles = _slot_role_entities(claim)
+    if not claim_roles:
+        return []
+    reference_roles = _slot_role_entities(reference)
+    if not reference_roles:
+        return []
+
+    normalized_question = normalize_text(question)
+    cues: list[str] = []
+    for role, claim_entity in claim_roles.items():
+        reference_entity = reference_roles.get(role)
+        if not reference_entity or _entities_match(claim_entity, reference_entity):
+            continue
+        if normalized_question and contains_phrase(normalized_question, claim_entity):
+            continue
+        cues.append(f"entity substitution in {role} role")
+    return cues
+
 
 def phrase_overlap(text_a: str | None, text_b: str | None) -> float:
     """Measure normalized bigram overlap between two texts."""
@@ -363,12 +484,16 @@ def extra_support_reasons(claim: str, reference: str) -> list[str]:
     return deduped
 
 
-def reliable_cues(claim: str, reference: str) -> list[str]:
+def reliable_cues(claim: str, reference: str, question: str = "") -> list[str]:
     """Return only contradiction cues that are stable enough for local heuristics."""
     normalized_claim = normalize_text(claim)
     normalized_reference = normalize_text(reference)
     restrictions = extra_support_reasons(claim, reference)
     cues: list[str] = []
+
+    # Entity-slot substitution (e.g. "designed by X" vs "designed by Y") is precise enough
+    # on its own that it does not need the generic shared-context gate below.
+    cues.extend(entity_substitution_cues(claim, reference, question))
 
     for cue in find_cues(claim, reference):
         if cue == "different numeric details":
@@ -561,6 +686,7 @@ def assess_claim_evidence(
     claim: str,
     reference: str,
     *,
+    question: str = "",
     semantic_score: float = 0.0,
     lexical_score: float | None = None,
     token_coverage_score: float | None = None,
@@ -574,7 +700,7 @@ def assess_claim_evidence(
     phrase_overlap_score = phrase_overlap(claim, reference) if phrase_overlap_score is None else float(phrase_overlap_score)
     entity_overlap_score = entity_overlap(claim, reference) if entity_overlap_score is None else float(entity_overlap_score)
     number_score = numeric_alignment(claim, reference) if number_score is None else float(number_score)
-    contradiction_cues = reliable_cues(claim, reference)
+    contradiction_cues = reliable_cues(claim, reference, question)
     abstraction_reasons = (
         _pricing_support(claim, reference)
         + _generic_support(claim, reference)
@@ -589,7 +715,7 @@ def assess_claim_evidence(
         + (0.10 * number_score)
     )
     strong_contra = any(
-        cue in STRONG_CONTRA_CUES or cue.startswith("opposing wording around")
+        cue in STRONG_CONTRA_CUES or cue.startswith("opposing wording around") or cue.startswith("entity substitution in")
         for cue in contradiction_cues
     )
     relatedness = max(

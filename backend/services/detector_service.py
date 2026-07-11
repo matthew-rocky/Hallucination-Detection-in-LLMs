@@ -277,13 +277,51 @@ def visible_fields(selected_methods: list[str]) -> list[str]:
     return visible_fields_for(selected_methods)
 
 
-async def load_upload_documents(files: list[Any] | None) -> tuple[list[Any], list[str]]:
-    """Read uploaded files into retrieval SourceDoc objects."""
+class UploadTooLargeError(Exception):
+    """Raised when a streamed upload exceeds the configured byte budget."""
+
+
+_UPLOAD_READ_CHUNK_BYTES = 256 * 1024
+
+
+async def _read_with_byte_budget(file: Any, max_bytes: int) -> bytes:
+    """Read an UploadFile in chunks, aborting as soon as the byte budget is exceeded.
+
+    Reads in bounded chunks and checks the running total rather than trusting the client-supplied
+    ``file.size`` (which can be absent or spoofed), so an oversized file is rejected regardless of
+    what it claims to be.
+    """
+    total = 0
+    chunks: list[bytes] = []
+    while True:
+        chunk = await file.read(_UPLOAD_READ_CHUNK_BYTES)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise UploadTooLargeError(
+                f"{file.filename or 'upload'} exceeds the {max_bytes} byte upload limit."
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+async def load_upload_documents(
+    files: list[Any] | None, *, max_bytes: int | None = None
+) -> tuple[list[Any], list[str]]:
+    """Read uploaded files into retrieval SourceDoc objects.
+
+    When ``max_bytes`` is given, each file is streamed in chunks and rejected as soon as it
+    exceeds the budget, instead of trusting the file's declared size.
+    """
     documents = []
     warnings = []
     for file in files or []:
         try:
-            documents.append(load_doc_bytes(file.filename, await file.read()))
+            content = await _read_with_byte_budget(file, max_bytes) if max_bytes is not None else await file.read()
+            documents.append(load_doc_bytes(file.filename, content))
+        except UploadTooLargeError:
+            raise
         except Exception as exc:
             warnings.append(f"{file.filename}: {exc}")
     return documents, warnings

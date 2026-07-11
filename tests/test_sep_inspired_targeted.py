@@ -4,12 +4,33 @@ from unittest.mock import patch
 from methods.sep_check import run_sep
 
 
+# A backend status reporting the HF model as ready, used to make tests independent of whether
+# torch/transformers are actually installed in the environment running the suite: without this,
+# `get_signal_status` would run for real, see no local torch install, and short-circuit into the
+# fallback path before the mocked `_extract_features` error below is ever reached.
+READY_STATUS = {
+    "python_executable": "python",
+    "torch_installed": True,
+    "torch_version": "2.5.1",
+    "transformers_installed": True,
+    "transformers_version": "4.50.2",
+    "device": "cpu",
+    "backend_available": True,
+    "backend_status": "available",
+    "backend_status_label": "HF backend active",
+    "backend_error": None,
+    "backend_model_name": "distilgpt2",
+    "local_files_only": False,
+}
+
+
 class SepFallbackTests(unittest.TestCase):
+    @patch("detectors.signal.get_signal_status", return_value=READY_STATUS)
     @patch(
         "detectors.signal._extract_features",
         side_effect=RuntimeError("transformers import failed: missing local weights"),
     )
-    def test_backend_error(self, _mock_extract):
+    def test_backend_error(self, _mock_extract, _mock_status):
         result = run_sep(
             question="What is the capital of Japan?",
             answer="Tokyo",

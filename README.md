@@ -16,6 +16,7 @@ pinned: false
 
 <p>
   <a href="https://github.com/matthew-rocky/Hallucination-Detection-in-LLMs"><img src="https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github&logoColor=white" /></a>
+  <a href="https://github.com/matthew-rocky/Hallucination-Detection-in-LLMs/actions/workflows/ci.yml"><img src="https://github.com/matthew-rocky/Hallucination-Detection-in-LLMs/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="https://hallucination-detection-in-ll-ms.vercel.app/"><img src="https://img.shields.io/badge/Live%20Demo-Online-00C7B7?style=for-the-badge&logo=vercel&logoColor=white" /></a>
   <a href="./Report/Report%20-%20A%20Systematization%20of%20Hallucination%20Detection%20in%20Large%20Language%20Models.pdf"><img src="https://img.shields.io/badge/Research%20Report-PDF-EF4444?style=for-the-badge&logo=adobeacrobatreader&logoColor=white" /></a>
 </p>
@@ -83,10 +84,6 @@ Note: the backend runs on a free Hugging Face Space, which sleeps after periods 
 
 <p align="center">
   <img src="assets/dashboard-preview.png" alt="Hallucination Detection Dashboard Preview" width="900" />
-</p>
-
-<p align="center">
-  <i>Suggested screenshots: Overview page, Analyze page, Compare page, Method Flow page, and Report / Export page.</i>
 </p>
 
 ---
@@ -376,6 +373,48 @@ The tests cover:
 
 ---
 
+## 📊 Benchmark Results
+
+The detectors are evaluated with a small, dependency-light benchmark harness in [`benchmarks/`](benchmarks/), not just spot-checked against a handful of demo cases. It supports two datasets:
+
+- **`synthetic`** (default, no network required): generated from [`data/sample_cases.py`](data/sample_cases.py) by programmatically swapping entities, numbers, dates, and polarity in existing answers to create labeled hallucinated variants alongside the original faithful answers.
+- **`halueval_qa`**: the QA subset of [HaluEval](https://github.com/RUCAIBox/HaluEval), downloaded and cached on first use. If the download fails (offline/blocked), the harness falls back to the synthetic set automatically with a clear message instead of failing.
+
+For each detector it reports precision/recall/F1/accuracy at a fixed risk-score threshold of 50 (the app's own Medium/High boundary), AUROC (threshold-independent), and the best F1 achievable across a full threshold sweep.
+
+**Reproduce:**
+
+```bash
+python -m benchmarks.run_benchmark --dataset synthetic
+python -m benchmarks.run_benchmark --dataset halueval_qa --limit 300
+```
+
+**Latest results — `synthetic` dataset (65 examples: 16 faithful, 49 hallucinated), full local backend (torch + sentence-transformers) active:**
+
+| Method | Evaluated | Unavailable | Precision@50 | Recall@50 | F1@50 | Accuracy@50 | AUROC | Best F1 (any threshold) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Internal-Signal Baseline | 65 | 0 | 0.782 | 0.878 | 0.827 | 0.723 | 0.617 | 0.865 (t=20) |
+| SEP-Inspired Internal Signal | 65 | 0 | 0.778 | 1.000 | 0.875 | 0.785 | 0.634 | 0.875 (t=40) |
+| Source-Grounded Consistency | 18 | 47 | 0.857 | 0.857 | 0.857 | 0.778 | 0.679 | 0.875 (t=0) |
+| Retrieval-Grounded Checker | 53 | 12 | 0.842 | 0.780 | 0.810 | 0.717 | 0.636 | 0.872 (t=0) |
+| RAG Grounded Check | 53 | 12 | 0.842 | 0.780 | 0.810 | 0.717 | 0.636 | 0.872 (t=0) |
+| Verification-Based Workflow | 53 | 12 | 0.842 | 0.780 | 0.810 | 0.717 | 0.638 | 0.872 (t=0) |
+| CoVe-Style Verification | 53 | 12 | 0.842 | 0.780 | 0.810 | 0.717 | 0.636 | 0.872 (t=0) |
+| CRITIC-lite Tool Check | 53 | 12 | 0.850 | 0.829 | 0.840 | 0.755 | 0.665 | 0.872 (t=0) |
+
+Full machine-readable output: [`benchmarks/results/synthetic_results.json`](benchmarks/results/synthetic_results.json) / [`.md`](benchmarks/results/synthetic_results.md).
+
+**Honest interpretation:**
+
+- **All eight detectors land in a broadly similar F1 band (0.81–0.88) at the fixed threshold** when their required backend is available: Internal-Signal and SEP-Inspired use real teacher-forced token uncertainty from a local causal LM (`distilgpt2` by default) here, while the six grounded methods compare the claim directly against the (unperturbed) evidence text. Without a local torch/transformers install, Internal-Signal and SEP fall back to a much cruder deterministic text-only heuristic and score far worse (F1 as low as 0.15) — the fallback path exists so the app still runs offline, but it is not a substitute for the real backend, and this benchmark is run with the real backend active so the numbers above reflect what a normal `pip install -r requirements.txt` deployment actually sees.
+- **AUROC is modest across the board (0.62–0.68).** None of these detectors are strong (0.9+) separators; these are lexical/structural heuristics and one small local LM, not learned classifiers or LLM-based judges, and this dataset's perturbations range from easy (a swapped number) to subtle (a swapped polarity word).
+- **The "best F1 (any threshold)" column is intentionally not the headline number.** On this small (65-example), imbalanced (49:16) dataset, sweeping thresholds can land close to a "flag everything as hallucinated" operating point, which inflates F1 without being a useful decision rule. The fixed-threshold and AUROC numbers are more representative of real behavior.
+- **Coverage varies by method.** Source-Grounded Consistency only evaluates 18/65 examples because it strictly requires `source_text`, while the other grounded methods also accept `evidence_text` and cover 53/65. This is a property of the demo dataset (only some sample cases include grounding text), not a bug in the harness.
+
+This is not a claim of state-of-the-art performance — it is an honest, reproducible measurement of what these lightweight heuristic detectors actually catch, run against a dataset the code did not see during development. See the Limitations section below for the broader caveats.
+
+---
+
 ## 📚 Retrieval Utilities
 
 Build a retrieval index from one evidence file:
@@ -472,9 +511,9 @@ This project makes those assumptions visible by asking:
 
 ---
 
-## ⚠️ Current Limitations
+## ⚠️ Limitations
 
-This is a research and demonstration system, not a production safety guarantee.
+**All eight detectors in this project are lightweight, deterministic heuristic approximations of the published detection methods they are named after — not reproductions of the original papers.** They use lexical overlap, regex-based entity/date/number extraction, and local embedding or TF-IDF similarity rather than the learned models, large-scale retrieval, or LLM-based judges the original research typically relies on. This is a research and demonstration system, not a production safety guarantee.
 
 - The SEP-inspired path is a compact local approximation, not a full semantic-entropy reproduction.
 - RAG checking is post-hoc grounding over an existing answer, not end-to-end RAG generation.
@@ -482,6 +521,8 @@ This is a research and demonstration system, not a production safety guarantee.
 - Retrieval quality depends heavily on the evidence supplied by the user.
 - Fallback heuristics can flag suspicious answers, but they cannot prove truth by themselves.
 - The dashboard is intended for inspection, teaching, comparison, and prototyping.
+
+For a measured picture of what these heuristics actually catch (and where they fail), see [Benchmark Results](#-benchmark-results) above — it reports precision/recall/F1/AUROC per detector on a reproducible dataset rather than asserting performance.
 
 ---
 

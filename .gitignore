@@ -34,3 +34,6 @@ ENV/
 # Local packaging and backup artifacts
 __restore_tmp/
 *.zip
+
+# Downloaded/cached benchmark datasets (large, reproducible via benchmarks/datasets.py)
+benchmarks/data/

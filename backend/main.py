@@ -16,6 +16,7 @@ from slowapi.util import get_remote_address
 
 from backend.schemas import AnalyzeRequest, AnalyzeResponse, HealthResponse, MethodInfo
 from backend.services.detector_service import (
+    UploadTooLargeError,
     get_field_specs,
     get_methods,
     get_sample_pairs,
@@ -155,11 +156,6 @@ async def upload_analyze(
                 status_code=415,
                 detail=f"Unsupported file type '{extension or 'unknown'}'. Allowed extensions: .pdf, .txt, .docx.",
             )
-        if upload.size is not None and upload.size > MAX_UPLOAD_FILE_BYTES:
-            raise HTTPException(
-                status_code=413,
-                detail=f"{upload.filename} exceeds the 2 MB upload size limit.",
-            )
     try:
         parsed_methods = json.loads(selected_methods)
         if not isinstance(parsed_methods, list):
@@ -168,7 +164,10 @@ async def upload_analyze(
         parsed_methods = []
     resolved_mode = "compare" if mode == "compare" else "quick"
     selected = normalize_selected_methods(resolved_mode, [str(item) for item in parsed_methods])
-    documents, upload_warnings = await load_upload_documents(files)
+    try:
+        documents, upload_warnings = await load_upload_documents(files, max_bytes=MAX_UPLOAD_FILE_BYTES)
+    except UploadTooLargeError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
     results, validation_warnings = run_analysis(
         mode=resolved_mode,
         selected_methods=selected,
