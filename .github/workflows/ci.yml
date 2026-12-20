@@ -42,6 +42,29 @@ jobs:
       - name: Run benchmark harness (synthetic dataset, small limit)
         run: python -m benchmarks.run_benchmark --dataset synthetic --limit 20
       - name: Check pinned entailment model with a real premise and two hypotheses
-        run: python -m benchmarks.check_nli
+        run: |
+          python -m benchmarks.check_nli
+          python -m benchmarks.run_benchmark --dataset synthetic --output /tmp/paired_nli.json
+          cat /tmp/paired_nli.md
         env:
           HD_NLI_MODE: required
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Exercise the result screen against the API in Chromium
+        env:
+          NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:8000
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          pip install playwright
+          python -m playwright install chromium
+          npm --prefix frontend ci
+          npm --prefix frontend run build
+          python -m uvicorn backend.main:app --port 8000 &
+          api_pid=$!
+          node frontend/node_modules/next/dist/bin/next start frontend --port 3000 &
+          web_pid=$!
+          trap 'kill "$api_pid" "$web_pid" || true' EXIT
+          curl --retry 12 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:8000/health
+          curl --retry 12 --retry-connrefused --retry-delay 2 -fsS -o /dev/null http://127.0.0.1:3000/
+          python scripts/check_dashboard.py

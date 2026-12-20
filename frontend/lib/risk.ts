@@ -89,7 +89,8 @@ export function normalizeResult(result: DetectorResult): DetectorResult {
     score: risk == null ? null : result.score ?? risk / 100,
     risk_label: riskLabel,
     label: riskLabel,
-    confidence: risk == null || fractionToPoints(result.confidence) == null ? null : result.confidence
+    confidence: risk == null || result.metadata?.calibration !== "band-reliability-v1" ||
+      fractionToPoints(result.confidence) == null ? null : result.confidence
   };
 }
 

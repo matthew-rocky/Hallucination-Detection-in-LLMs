@@ -43,6 +43,12 @@ test("points, confidence and canonical score use explicit units including 0 and 
   assert.equal(confidenceText(null), "N/A");
 });
 
+test("only a calibrated backend can supply a confidence percentage", () => {
+  const raw = { available: true, risk_score: 42, confidence: 0.83 };
+  assert.equal(normalizeResult(raw).confidence, null);
+  assert.equal(normalizeResult({ ...raw, metadata: { calibration: "band-reliability-v1" } }).confidence, 0.83);
+});
+
 test("fallback thresholds match the backend, preserving the original label across rounding", () => {
   assert.deepEqual([0, 33, 33.1, 66, 66.1, 100, null].map(riskLabelFromScore),
     ["Low", "Low", "Medium", "Medium", "High", "High", "Not Available"]);

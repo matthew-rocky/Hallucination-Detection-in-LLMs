@@ -27,7 +27,7 @@ SEP = "SEP-Inspired Internal Signal"
 PROVENANCE_FIELDS = (
     "result_origin", "backend_model_name", "backend_status", "device", "retrieval_backend",
     "index_backend", "similarity_backend", "num_samples", "sample_count", "implementation_status",
-    "nli_backend", "nli_model", "nli_model_name", "model_name",
+    "nli_backend", "nli_model", "nli_model_name", "model_name", "model_revision",
 )
 
 
@@ -96,7 +96,7 @@ def _prediction_row(method: str, example: BenchmarkExample) -> dict[str, Any]:
 def evaluate_method(method_name: str, examples: list[BenchmarkExample],
                     predictions: TextIO | None = None) -> dict[str, Any]:
     """Score all examples, keeping failed/unavailable rows out of metric denominators."""
-    scores, labels = [], []
+    scores, labels, calibrated = [], [], []
     backend_counts = defaultdict(Counter)
     statuses, reasons = Counter(), Counter()
     pairs = defaultdict(dict)
@@ -112,6 +112,9 @@ def evaluate_method(method_name: str, examples: list[BenchmarkExample],
             continue
         scores.append(row["risk_score"])
         labels.append(example.label)
+        if row.get("confidence") is not None:
+            correct = int((row["risk_score"] > 33) == example.label)
+            calibrated.append((row["confidence"], correct))
         pairs[example.pair_id][example.label] = row["risk_score"]
 
     complete = [p for p in pairs.values() if 0 in p and 1 in p]
@@ -133,6 +136,12 @@ def evaluate_method(method_name: str, examples: list[BenchmarkExample],
     if not labels:
         summary["note"] = "No scored examples."
         return summary
+    if calibrated:
+        summary["band_confidence"] = {
+            "n": len(calibrated),
+            "brier": round(sum((p-y)**2 for p, y in calibrated) / len(calibrated), 5),
+            "coverage": round(len(calibrated) / len(examples), 5),
+        }
 
     fixed, confusion = metrics_at_threshold(scores, labels, FIXED_THRESHOLD)
     auroc = compute_auroc(scores, labels)

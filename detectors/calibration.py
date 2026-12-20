@@ -16,7 +16,7 @@ import os
 VERSION = "band-reliability-v1"
 MIN_TRAIN = 25
 MIN_VALID = 10
-BACKEND_KEYS = ("result_origin", "backend_model_name", "retrieval_backend",
+BACKEND_KEYS = ("result_origin", "backend_model_name", "model_revision", "retrieval_backend",
                 "similarity_backend", "nli_backend", "implementation_status")
 
 
@@ -89,7 +89,10 @@ def apply_calibration(result: dict) -> dict:
     if not result.get("available"):
         meta["calibration"] = "unavailable"
         return result
-    if (meta.get("claim_coverage") or {}).get("unchecked") or meta.get("input_truncated") or meta.get("answer_truncated"):
+    coverage = [meta.get("token_coverage") or {}, *(meta.get("alternative_token_coverage") or [])]
+    if (meta.get("claim_coverage") or {}).get("unchecked") or meta.get("incomplete_fact_coverage") or any(
+        row.get("answer_tokens_truncated") or row.get("prompt_tokens_truncated") for row in coverage
+    ):
         meta["calibration"] = "incomplete_coverage"
         return result
     path = os.getenv("HD_CALIBRATION_PATH")
