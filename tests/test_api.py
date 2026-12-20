@@ -54,6 +54,44 @@ class AnalysisAPITests(unittest.TestCase):
         self.assertTrue(data["ok"], data)
         self.assertEqual(data["results"][0]["metadata"]["document_count"], 4)
 
+    def test_all_five_upload_formats_preserve_subject_and_verdict(self):
+        from io import BytesIO
+        from pypdf import PdfWriter
+        from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+        text = "Ottawa is the capital city of Canada."
+        writer = PdfWriter()
+        page = writer.add_blank_page(width=500, height=100)
+        font = DictionaryObject({NameObject(k): NameObject(v) for k, v in
+                                [("/Type", "/Font"), ("/Subtype", "/Type1"), ("/BaseFont", "/Helvetica")]})
+        page[NameObject("/Resources")] = DictionaryObject({
+            NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
+        stream = DecodedStreamObject()
+        stream.set_data(f"BT /F1 12 Tf 10 50 Td ({text}) Tj ET".encode())
+        page[NameObject("/Contents")] = writer._add_object(stream)
+        pdf = BytesIO()
+        writer.write(pdf)
+        documents = {"txt": text.encode(), "md": text.encode(), "pdf": pdf.getvalue(),
+                     "json": json.dumps({"claim": text}).encode(),
+                     "jsonl": json.dumps({"text": text}).encode() + b"\n"}
+        for ext, content in documents.items():
+            for city, expected in (("Ottawa", "Low"), ("Toronto", "High")):
+                with self.subTest(ext=ext, city=city):
+                    main.limiter.reset()
+                    response = self.upload((f"capital.{ext}", content),
+                                           question="What is the capital of Canada?",
+                                           answer=f"{city} is the capital of Canada.")
+                    self.assertEqual(response.status_code, 200, response.text)
+                    self.assertEqual(response.json()["results"][0]["risk_label"], expected)
+
+    def test_json_keys_with_meaning_survive_extraction(self):
+        from retrieval.chunking import load_doc_bytes
+        doc = load_doc_bytes("facts.json", b'{"location":"Ottawa","year":2021,"text":"Doors opened."}')
+        self.assertIn("location: Ottawa", doc.text)
+        self.assertIn("year: 2021", doc.text)
+        self.assertIn("Doors opened.", doc.text)
+        self.assertNotIn("text:", doc.text)
+
     def test_bad_evidence_cannot_silently_drop_out_of_batch(self):
         for filename, content in [
             ("empty.txt", b" "),

@@ -123,11 +123,29 @@ def _json_file_to_text(raw_text: str, suffix: str) -> str:
     return _flatten_json_record(parsed)
 
 
+_PROSE_FIELDS = frozenset({
+    "text", "body", "paragraph", "content", "passage", "source_text", "evidence",
+    "evidence_text", "claim", "sentence", "knowledge", "excerpt", "document_text",
+})
+
+
 def _flatten_json_record(record: Any) -> str:
+    """Keep semantic keys, but don't turn a prose field name into the sentence subject."""
     if isinstance(record, dict):
-        return " ".join(f"{key}: {_flatten_json_record(value)}" for key, value in record.items())
+        parts = []
+        for key, value in record.items():
+            text = _flatten_json_record(value)
+            if not text:
+                continue
+            if key.casefold() in _PROSE_FIELDS and isinstance(value, str):
+                parts.append(text)
+            else:
+                parts.append(f"{key}: {text}")
+        return "\n".join(parts)
     if isinstance(record, list):
-        return " ".join(_flatten_json_record(item) for item in record)
+        return "\n".join(_flatten_json_record(item) for item in record)
+    if record is None:
+        return ""
     return safe_text(str(record))
 
 
