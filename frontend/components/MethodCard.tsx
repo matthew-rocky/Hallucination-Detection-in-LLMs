@@ -55,5 +55,5 @@ export function MethodCard({
     </motion.div>
   );
   if (!onClick) return content;
-  return <button type="button" onClick={onClick} className="block h-full w-full text-left">{content}</button>;
+  return <button type="button" aria-pressed={active} onClick={onClick} className="block h-full w-full text-left">{content}</button>;
 }

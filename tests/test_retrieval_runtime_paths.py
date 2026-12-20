@@ -194,7 +194,8 @@ class RuntimeSmokeTests(unittest.TestCase):
         self.assertFalse(sep_result["metadata"]["backend_available"])
         self.assertEqual(sep_result["metadata"]["sample_count"], 1)
         self.assertEqual(sep_result.get("sampled_answers"), [])
-        self.assertLess(sep_result["confidence"], 0.60)
+        self.assertIsNone(sep_result["confidence"])
+        self.assertLess(sep_result["metadata"]["heuristic_indicator"], 0.60)
 
     @patch("detectors.signal._extract_features", side_effect=RuntimeError("backend offline"))
     def test_sep_flags(self, _mock_extract):

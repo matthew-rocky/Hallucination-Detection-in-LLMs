@@ -3,6 +3,7 @@
 import re
 from typing import Any
 
+from utils.relations import compare_relations
 from utils.text_utils import (
     contains_phrase,
     find_cues,
@@ -486,6 +487,13 @@ def extra_support_reasons(claim: str, reference: str) -> list[str]:
 
 def reliable_cues(claim: str, reference: str, question: str = "") -> list[str]:
     """Return only contradiction cues that are stable enough for local heuristics."""
+    cue, paraphrase = compare_relations(claim, reference)
+    if cue or paraphrase:
+        return [cue] if cue else []
+    return _other_cues(claim, reference, question)
+
+
+def _other_cues(claim: str, reference: str, question: str) -> list[str]:
     normalized_claim = normalize_text(claim)
     normalized_reference = normalize_text(reference)
     restrictions = extra_support_reasons(claim, reference)
@@ -700,7 +708,17 @@ def assess_claim_evidence(
     phrase_overlap_score = phrase_overlap(claim, reference) if phrase_overlap_score is None else float(phrase_overlap_score)
     entity_overlap_score = entity_overlap(claim, reference) if entity_overlap_score is None else float(entity_overlap_score)
     number_score = numeric_alignment(claim, reference) if number_score is None else float(number_score)
-    contradiction_cues = reliable_cues(claim, reference, question)
+    relation_cue, paraphrase = compare_relations(claim, reference)
+    if paraphrase:
+        return {
+            "status": "supported",
+            "support_type": "direct",
+            "contradiction_cues": [],
+            "support_strength": 1.0,
+            "reason": "The claim and evidence express the same normalized relation.",
+            "decisive_contradiction": False,
+        }
+    contradiction_cues = [relation_cue] if relation_cue else _other_cues(claim, reference, question)
     abstraction_reasons = (
         _pricing_support(claim, reference)
         + _generic_support(claim, reference)
@@ -714,7 +732,7 @@ def assess_claim_evidence(
         + (0.08 * entity_overlap_score)
         + (0.10 * number_score)
     )
-    strong_contra = any(
+    strong_contra = bool(relation_cue) or any(
         cue in STRONG_CONTRA_CUES or cue.startswith("opposing wording around") or cue.startswith("entity substitution in")
         for cue in contradiction_cues
     )

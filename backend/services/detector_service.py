@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
+
+from starlette.concurrency import run_in_threadpool
 
 from data.sample_cases import list_cases, sample_pairs_for
 from detectors.base import make_unavailable
@@ -15,7 +19,8 @@ from methods.sep_check import run_sep
 from methods.source_check import run_source
 from methods.verify_flow import run_verify
 from retrieval.chunking import load_doc_bytes
-from ui.input_forms import FIELD_STATE_KEYS, validate_inputs
+from retrieval.indexing import request_index_cache
+from ui.input_forms import UPLOAD_WIDGET_KEY, validate_inputs
 from ui.method_descriptions import (
     FIELD_SPECS,
     METHOD_ORDER,
@@ -148,15 +153,16 @@ def get_sample_pairs() -> dict[str, dict[str, Any]]:
 
 def summarize_results(results: list[dict[str, Any]]) -> dict[str, Any]:
     """Build a compact response summary for dashboards."""
-    labels = [str(result.get("risk_label") or result.get("label") or "") for result in results]
-    risks = [float(result["risk_score"]) for result in results if result.get("risk_score") is not None]
+    scored = [r for r in results if r.get("available") and r.get("risk_score") is not None]
+    labels = [str(result.get("risk_label") or result.get("label") or "") for result in scored]
+    risks = [float(result["risk_score"]) for result in scored]
     return {
         "method_count": len(results),
-        "claims_checked": sum(len(result.get("claim_findings") or []) for result in results),
+        "claims_checked": sum(len(result.get("claim_findings") or []) for result in scored),
         "low": sum(1 for label in labels if label == "Low"),
         "medium": sum(1 for label in labels if label == "Medium"),
         "high": sum(1 for label in labels if label == "High"),
-        "avg_risk": round(sum(risks) / len(risks), 2) if risks else 0.0,
+        "avg_risk": round(sum(risks) / len(risks), 2) if risks else None,
     }
 
 
@@ -168,15 +174,21 @@ def order_results(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def normalize_selected_methods(mode: str, selected_methods: list[str]) -> list[str]:
     """Resolve and validate method selection for quick and compare modes."""
-    cleaned = [method for method in selected_methods if method in METHOD_RUNNERS]
-    if not cleaned:
-        cleaned = [METHOD_ORDER[0]]
-    if mode == "quick":
-        return cleaned[:1]
-    return cleaned
+    if mode not in ("quick", "compare"):
+        raise ValueError("Select quick or compare mode.")
+    if not isinstance(selected_methods, list) or not selected_methods:
+        raise ValueError("Select at least one detector.")
+    if any(not isinstance(m, str) or m not in METHOD_RUNNERS for m in selected_methods):
+        raise ValueError("Unknown detector. Choose a method listed in /api/methods.")
+    methods = list(dict.fromkeys(selected_methods))
+    if mode == "quick" and len(methods) != 1:
+        raise ValueError("Quick mode requires exactly one detector.")
+    return methods
 
 
-def validate_analysis_payload(selected_methods: list[str], payload: dict[str, str]) -> list[str]:
+def validate_analysis_payload(
+    selected_methods: list[str], payload: dict[str, str], uploaded_documents: list | None = None
+) -> list[str]:
     """Reuse the Streamlit validation rules against a plain dictionary."""
     state = {
         "question_input": payload.get("question", ""),
@@ -184,6 +196,7 @@ def validate_analysis_payload(selected_methods: list[str], payload: dict[str, st
         "source_input": payload.get("source_text", ""),
         "evidence_input": payload.get("evidence_text", ""),
         "sampled_answers_input": payload.get("sampled_answers_text", ""),
+        UPLOAD_WIDGET_KEY: uploaded_documents or [],
     }
     return validate_inputs(selected_methods, state)
 
@@ -210,29 +223,33 @@ def normalize_result(method_name: str, result: dict[str, Any]) -> dict[str, Any]
     """Ensure each runner returns the shared detector shape."""
     if not isinstance(result, dict):
         raise TypeError(f"{method_name} returned {type(result).__name__} instead of a result dictionary.")
-    if "method_name" not in result:
+    if result.get("method_name") != method_name or not isinstance(result.get("available"), bool):
         raise ValueError(f"{method_name} did not return the shared detector schema.")
+    if result["available"] and not (0 <= result["risk_score"] <= 100):
+        raise ValueError("Invalid risk score.")
+    if not result["available"]:
+        # Local diagnostics sometimes include parser exceptions or file paths.
+        result["explanation"] = result["summary"]
+    for key in ("details", "metadata"):
+        info = result.get(key) or {}
+        info.pop("python_executable", None)
+        info.pop("backend_error", None)
     return result
 
 
-def error_result(method_name: str, exc: Exception) -> dict[str, Any]:
+def error_result(method_name: str) -> dict[str, Any]:
     """Convert a method-level failure into a stable unavailable result."""
     metadata = method_meta(method_name)
     return make_unavailable(
         method_name=method_name,
         family=metadata.get("family", "unknown"),
         summary=f"{method_name} hit a runtime error and could not complete this run.",
-        explanation=(
-            "The API caught a method-level runtime error and returned an unavailable result instead of "
-            f"failing the whole request. Error: {type(exc).__name__}: {exc}"
-        ),
+        explanation="The detector could not complete this check. No risk score was assigned.",
         evidence_used="No result trace was produced because execution stopped before the method finished.",
         limitations="Retry after the underlying input or dependency issue is fixed.",
         impl_status="unavailable",
         metadata={
             "api_runtime_guard": True,
-            "runtime_error": str(exc),
-            "runtime_error_type": type(exc).__name__,
             "backend_status": "error",
             "backend_status_label": "Runtime error",
             "result_origin": "api_runtime_guard",
@@ -250,26 +267,24 @@ def run_analysis(
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """Run selected methods and return ordered shared-schema results."""
     active_methods = normalize_selected_methods(mode, selected_methods)
-    warnings = validate_analysis_payload(active_methods, payload)
+    documents = uploaded_documents or []
+    warnings = validate_analysis_payload(active_methods, payload, documents)
     if warnings:
         return [], warnings
 
-    documents = uploaded_documents or []
-    if documents and not has_text(payload.get("evidence_text", "")):
-        payload = {
-            **payload,
-            "evidence_text": "\n\n".join(f"[{doc.title}]\n{doc.text}" for doc in documents if has_text(doc.text)),
-        }
-
+    # Keep each file as one titled SourceDoc, separate from the pasted evidence.
     results = []
-    for method_name in active_methods:
-        try:
-            runner = METHOD_RUNNERS[method_name]
-            result = normalize_result(method_name, runner(**runner_args(method_name, payload, documents)))
-        except Exception as exc:
-            result = error_result(method_name, exc)
-        results.append(result)
-    return order_results(results), []
+    with request_index_cache():
+        for method_name in active_methods:
+            try:
+                runner = METHOD_RUNNERS[method_name]
+                result = normalize_result(method_name, runner(**runner_args(method_name, payload, documents)))
+            except Exception:
+                result = error_result(method_name)
+            if not result["available"]:
+                warnings.append(f"{method_name} was unavailable and has no risk score.")
+            results.append(result)
+    return order_results(results), warnings
 
 
 def visible_fields(selected_methods: list[str]) -> list[str]:
@@ -299,29 +314,46 @@ async def _read_with_byte_budget(file: Any, max_bytes: int) -> bytes:
             break
         total += len(chunk)
         if total > max_bytes:
-            raise UploadTooLargeError(
-                f"{file.filename or 'upload'} exceeds the {max_bytes} byte upload limit."
-            )
+            raise UploadTooLargeError("Upload exceeds the per-file or total size limit.")
         chunks.append(chunk)
     return b"".join(chunks)
 
 
-async def load_upload_documents(
-    files: list[Any] | None, *, max_bytes: int | None = None
-) -> tuple[list[Any], list[str]]:
-    """Read uploaded files into retrieval SourceDoc objects.
+def _parse_upload(filename: str, content: bytes):
+    """Reject unreadable input instead of silently treating broken JSON as prose."""
+    suffix = Path(filename).suffix.lower()
+    if suffix != ".pdf":
+        text = content.decode("utf-8-sig")
+        if "\x00" in text:
+            raise ValueError("Binary data in a text upload.")
+        if suffix == ".json":
+            json.loads(text)
+        elif suffix == ".jsonl":
+            for line in text.splitlines():
+                if line.strip():
+                    json.loads(line)
+        content = text.encode("utf-8")
+    doc = load_doc_bytes(filename, content)
+    if not has_text(doc.text):
+        raise ValueError("No readable text.")
+    return doc
 
-    When ``max_bytes`` is given, each file is streamed in chunks and rejected as soon as it
-    exceeds the budget, instead of trusting the file's declared size.
-    """
+
+async def load_upload_documents(
+    files: list[Any] | None, *, max_bytes: int, max_total_bytes: int, max_chars: int
+) -> list[Any]:
+    """Reject an entire batch if any document cannot be used as evidence."""
     documents = []
-    warnings = []
-    for file in files or []:
+    for index, file in enumerate(files or [], start=1):
+        content = await _read_with_byte_budget(file, min(max_bytes, max_total_bytes))
+        max_total_bytes -= len(content)
         try:
-            content = await _read_with_byte_budget(file, max_bytes) if max_bytes is not None else await file.read()
-            documents.append(load_doc_bytes(file.filename, content))
-        except UploadTooLargeError:
-            raise
+            filename = Path(file.filename.replace("\\", "/")).name
+            doc = await run_in_threadpool(_parse_upload, filename, content)
         except Exception as exc:
-            warnings.append(f"{file.filename}: {exc}")
-    return documents, warnings
+            raise ValueError(f"File {index} is empty, unreadable or incorrectly formatted.") from exc
+        max_chars -= len(doc.text)
+        if max_chars < 0:
+            raise UploadTooLargeError("Extracted evidence exceeds the total character limit.")
+        documents.append(doc)
+    return documents

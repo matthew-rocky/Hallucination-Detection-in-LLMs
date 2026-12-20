@@ -2,6 +2,7 @@
 
 from retrieval.search import classify_grounding
 from utils.scoring_utils import (
+    apply_claim_coverage,
     score_with_conflicts,
     make_method_result,
     unavailable_result,
@@ -325,7 +326,9 @@ def run_source(
         [item["score"] for item in claim_findings],
         [item["status"] for item in claim_findings],
     )
-    summary = _build_summary(claim_findings)
+    risk_score, summary, coverage = apply_claim_coverage(
+        answer, claim_findings, risk_score, _build_summary(claim_findings)
+    )
     explanation = _build_explanation(claim_findings, backend, len(candidate_chunks))
     supported_claim_count = sum(1 for item in claim_findings if item["status"] == "supported")
     abstract_count = sum(
@@ -349,8 +352,8 @@ def run_source(
         3,
     )
     limitations = (
-        "This method uses local semantic matching plus structured contradiction and paraphrase heuristics rather than full natural-language inference. "
-        "It is designed to separate supported, contradicted, and merely unsupported claims while staying lightweight and deterministic."
+        "This check relies on the supplied source. A missing detail may be true elsewhere, "
+        "and matching passages may still omit important context."
     )
     evidence = _dedupe_by_text(evidence, "content")
     citations = _dedupe_by_text(citations, "snippet")
@@ -384,9 +387,10 @@ def run_source(
         risk_score=risk_score,
         summary=summary,
         explanation=explanation,
-        evidence_used="User-provided source text, split into local source snippets and adjacent windows for claim-level support checking.",
+        evidence_used="User-provided source text split into local snippets for claim-level support checking.",
         claim_findings=claim_findings,
         details={
+            "claim_coverage": coverage,
             "similarity_backend": backend,
             "num_claims": len(claims),
             "num_source_chunks": len(source_chunks),

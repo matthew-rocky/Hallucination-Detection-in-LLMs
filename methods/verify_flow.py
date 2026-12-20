@@ -7,7 +7,7 @@ from utils.grounding_utils import SUPPORT_STATUSES, reliable_cues
 from utils.live_web_retrieval import fetch_wiki_evidence
 from utils.local_retrieval_utils import build_chunk_records, rank_local_chunks
 from utils.revision_utils import make_revision
-from utils.scoring_utils import score_with_conflicts, make_method_result, unavailable_result
+from utils.scoring_utils import apply_claim_coverage, score_with_conflicts, make_method_result, unavailable_result
 from utils.text_utils import match_claim, extract_claims, extract_numbers, safe_text
 
 
@@ -84,7 +84,9 @@ def _classify_verdict(contradiction_claim: str, ranked_chunks: list[dict], quest
     assessed_chunks = []
     for chunk in grounding["assessed_hits"]:
         grounding_status = chunk.get("grounding_status", "insufficient evidence")
-        if grounding_status in SUPPORT_STATUSES:
+        if grounding_status == "weakly_supported":
+            verification_status = "weakly_supported"
+        elif grounding_status in SUPPORT_STATUSES:
             verification_status = "verified"
         elif grounding_status == "contradicted":
             verification_status = "contradicted"
@@ -93,6 +95,8 @@ def _classify_verdict(contradiction_claim: str, ranked_chunks: list[dict], quest
         assessed_chunks.append({**chunk, "verification_status": verification_status})
 
     grounding_status = grounding["status"]
+    if grounding_status == "weakly_supported":
+        return grounding_status, GROUNDING_RISK[grounding_status], grounding["best_hit"], assessed_chunks
     if grounding_status in SUPPORT_STATUSES:
         return "verified", GROUNDING_RISK[grounding_status], grounding["best_hit"], assessed_chunks
     if grounding_status == "contradicted":
@@ -124,6 +128,8 @@ def _claim_diagnostic(
     if status == "contradicted":
         final_score = min(95.0, claim_score + (CONFLICT_PENALTY if internal_conflicts else 0.0))
         return "contradicted_by_evidence", final_score
+    if status == "weakly_supported":
+        return "weakly_supported", claim_score
     if status == "verified":
         final_score = min(95.0, claim_score + (CONFLICT_PENALTY if internal_conflicts else 0.0))
         return "verified_by_evidence", final_score
@@ -158,6 +164,8 @@ def _describe_chunk(best_chunk: dict) -> str:
 def _build_check_answer(status: str, best_chunk: dict, retrieval_diagnostic: str) -> str:
     """Answer the generated verification question in plain language."""
     chunk_description = _describe_chunk(best_chunk)
+    if status == "weakly_supported":
+        return f"{chunk_description} only partially supports this claim."
     if status == "verified":
         return f"{chunk_description} supports the core claim wording."
     if status == "contradicted":
@@ -215,10 +223,14 @@ def _build_summary(reference_scope: str, counts: dict[str, int], num_not_checked
             f"The staged verification workflow checked claims against {reference_scope} and found "
             f"{counts['verified']} verified, {counts['contradicted']} contradicted, and {counts['unresolved']} unresolved claim(s)."
         )
+    elif counts["weakly_supported"]:
+        summary = f"The workflow found {counts['verified']} verified and {counts['unresolved']} unresolved claim(s)."
     elif counts["unresolved"]:
         summary = f"The staged verification workflow found some support in {reference_scope}, but {counts['unresolved']} claim(s) remained unresolved."
     else:
         summary = f"The staged verification workflow found direct support for most extracted claims in {reference_scope}."
+    if counts["weakly_supported"]:
+        summary += f" {counts['weakly_supported']} claim(s) had partial support."
     if num_not_checked:
         summary += f" Live retrieval also failed before {num_not_checked} claim(s) could be checked."
     return summary
@@ -230,6 +242,8 @@ def _build_check_summary(reference_scope: str, counts: dict[str, int], num_not_c
         summary = (
             f"The workflow decomposed the answer into claims, generated verification questions, searched {reference_scope}, and found explicit contradictions for part of the answer."
         )
+    elif counts["weakly_supported"]:
+        summary = f"Some answers relied on partial evidence in {reference_scope}."
     elif counts["unresolved"]:
         summary = f"The workflow found relevant passages in {reference_scope} for each claim, but some questions still could not be resolved cleanly."
     else:
@@ -296,7 +310,7 @@ def run_verify(
     source_text: str = "",
     evidence_text: str = "",
     sampled_answers_text: str = "",
-    top_k: int = 3,
+    top_k: int = 4,
     allow_web: bool = False,
     live_web_max_pages: int = 3,
 ) -> dict:
@@ -341,9 +355,10 @@ def run_verify(
     vq_rows = []
     claim_records = []
     retrieval_backends = set()
-    counts = {"verified": 0, "contradicted": 0, "unresolved": 0}
+    counts = {"verified": 0, "weakly_supported": 0, "contradicted": 0, "unresolved": 0}
     diagnostic_counts = {
         "verified_by_evidence": 0,
+        "weakly_supported": 0,
         "contradicted_by_evidence": 0,
         "unsupported_despite_evidence": 0,
         "retrieval_failure_or_weak_evidence": 0,
@@ -487,7 +502,9 @@ def run_verify(
         counts[status] += 1
         diagnostic_counts[retrieval_diagnostic] += 1
 
-        if status == "verified":
+        if status == "weakly_supported":
+            reason = verification_answer
+        elif status == "verified":
             reason = f"The generated verification question was answered by {_describe_chunk(best_chunk)}."
             if claim_conflicts:
                 reason += f" The claim also conflicts with another extracted claim via {', '.join(claim_conflicts[0]['cues'][:2])}."
@@ -606,9 +623,9 @@ def run_verify(
             live_web_queries=live_web_queries,
         )
 
-    # Contradictions win.
+    # Preserve positions of unscored claims so a later verdict retains its score.
     risk_score = score_with_conflicts(
-        [finding["score"] for finding in claim_findings if finding.get("score") is not None],
+        [finding["score"] for finding in claim_findings],
         [finding["status"] for finding in claim_findings],
         contradicted_statuses=("contradicted",),
     )
@@ -621,6 +638,7 @@ def run_verify(
         summary += f" {diagnostic_counts['retrieval_failure_or_weak_evidence']} claim(s) were limited mainly by weak retrieval."
     if conflict_count:
         summary += f" {conflict_count} internal claim conflict(s) were also flagged."
+    risk_score, summary, coverage = apply_claim_coverage(answer, claim_findings, risk_score, summary)
     vq_summary = _build_check_summary(reference_scope, counts, num_not_checked=num_not_checked)
     if diagnostic_counts["unsupported_despite_evidence"]:
         vq_summary += " Some claims remained unsupported even after relevant evidence was retrieved."
@@ -709,6 +727,7 @@ def run_verify(
         evidence_used=evidence_used,
         claim_findings=claim_findings,
         details={
+            "claim_coverage": coverage,
             "retrieval_backend": ", ".join(sorted(retrieval_backends)) or "none",
             "num_claims": len(claims),
             "num_reference_chunks": len(deduped_catalog),

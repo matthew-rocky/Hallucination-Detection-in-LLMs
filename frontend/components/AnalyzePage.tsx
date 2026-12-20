@@ -59,7 +59,7 @@ export function AnalyzePage({
           <div className="mt-5 grid gap-4">
             {visible.map((field) => {
               if (field === "uploaded_documents") {
-                return <label key={field} className="rounded-2xl border border-dashed border-cyan-300/35 bg-cyan-300/8 p-4 text-sm text-cyan-100"><span className="mb-2 flex items-center gap-2 font-semibold"><UploadCloud size={17} /> Upload evidence files</span><input type="file" multiple accept=".txt,.md,.json,.jsonl,.pdf" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-300 file:px-3 file:py-2 file:text-slate-950" />{files.length > 0 && <p className="mt-2 text-xs text-slate-400">{files.length} file(s) selected</p>}</label>;
+                return <label key={field} className="rounded-2xl border border-dashed border-cyan-300/35 bg-cyan-300/8 p-4 text-sm text-cyan-100"><span className="mb-2 flex items-center gap-2 font-semibold"><UploadCloud size={17} /> Upload evidence files</span><input type="file" multiple ref={(input) => { if (input && !files.length) input.value = ""; }} accept=".txt,.md,.json,.jsonl,.pdf" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-300 file:px-3 file:py-2 file:text-slate-950" />{files.length > 0 && <p className="mt-2 text-xs text-slate-400">{files.length} file(s) selected</p>}</label>;
               }
               const spec = fields[field];
               const formKey = keyMap[field];

@@ -1,6 +1,7 @@
 """Search and grounding helpers built on top of the local vector index."""
 
 from typing import Any
+from detectors.entailment import review_hits
 
 from utils.grounding_utils import (
     SUPPORT_STATUSES,
@@ -32,7 +33,7 @@ STATUS_TO_RISK = {
 COUNT_STATUS_MAP = {
     "supported": "supported",
     "abstractly_supported": "supported",
-    "weakly_supported": "supported",
+    "weakly_supported": "weakly_supported",
     "contradicted": "contradicted",
     "insufficient evidence": "insufficient evidence",
     "unsupported": "insufficient evidence",
@@ -112,6 +113,7 @@ def classify_grounding(
 
     comparison_text = safe_text(compare_claim) or claim
     assessed_hits = [_assess_hit(comparison_text, hit, question) for hit in hits]
+    review_hits(assessed_hits, comparison_text)
     contradiction_hits = [item for item in assessed_hits if item["grounding_status"] == "contradicted"]
     strong_contras = [item for item in contradiction_hits if item.get("decisive_contradiction")]
     support_hits = [item for item in assessed_hits if item["grounding_status"] in SUPPORT_STATUSES]
@@ -149,8 +151,14 @@ def classify_grounding(
             }
 
     # Bundle weak hits.
-    aggregate_hit = build_aggregate_hit(hits[: min(len(hits), 4)])
+    # Do not turn a neutral NLI finding back into support by re-scoring
+    # the same passage(s) with similarity alone.
+    aggregate_hit = build_aggregate_hit(hits[:4])
     aggregate_assessment = _assess_hit(comparison_text, aggregate_hit, question) if aggregate_hit is not None else None
+    if aggregate_assessment and any(h.get("nli") for h in assessed_hits):
+        review_hits([aggregate_assessment], comparison_text)
+        if not aggregate_assessment.get("nli"):
+            aggregate_assessment = None
     if aggregate_assessment and aggregate_assessment["grounding_status"] in SUPPORT_STATUSES:
         status = aggregate_assessment["grounding_status"]
         reason = aggregate_assessment["reason"]
@@ -199,7 +207,7 @@ def ground_answer(
     evidence: list[dict[str, Any]] = []
     citations: list[dict[str, Any]] = []
     intermediate_steps: list[dict[str, Any]] = []
-    counts = {"supported": 0, "contradicted": 0, "insufficient evidence": 0}
+    counts = {"supported": 0, "weakly_supported": 0, "contradicted": 0, "insufficient evidence": 0}
 
     for claim in claims:
         query = match_claim(claim, question)
@@ -229,12 +237,17 @@ def ground_answer(
             {
                 "claim": claim,
                 "retrieval_query": query,
+                "selected_hit": {
+                    k: best_hit.get(k) for k in
+                    ("chunk_id", "title", "source_label", "text", "score", "contradiction_cues", "nli")
+                } if best_hit else None,
                 "retrieved_hits": [
                     {
                         "chunk_id": hit.get("chunk_id"),
                         "title": hit.get("title"),
                         "score": hit.get("score"),
                         "grounding_status": hit.get("grounding_status"),
+                        "nli": hit.get("nli"),
                         "support_type": hit.get("support_type"),
                         "contradiction_cues": hit.get("contradiction_cues"),
                         "text": hit.get("text"),
@@ -246,7 +259,7 @@ def ground_answer(
         )
 
     overall_risk_score = score_with_conflicts(
-        [item["score"] for item in claim_results if item.get("score") is not None],
+        [item.get("score") for item in claim_results],
         [item["status"] for item in claim_results],
     )
     overall_score = None if overall_risk_score is None else overall_risk_score / 100.0

@@ -26,8 +26,8 @@ CURATED_SIMPLE_FACTS = (
             r"\bcapital of canada\b",
             r"\bcanada'?s capital\b",
             r"\bcapital city of canada\b",
-            r"\b(?:what|where)\s+(?:city\s+is\s+)?(?:the\s+)?canada'?s capital(?:\s+city)?\b",
-            r"\b(?:what|where)\s+(?:city\s+is\s+)?(?:the\s+)?capital(?:\s+city)?\s+of\s+canada\b",
+            r"\b(?:what|where)\s+(?:city\s+)?is\s+(?:the\s+)?canada'?s capital(?:\s+city)?\b",
+            r"\b(?:what|where)\s+(?:city\s+)?is\s+(?:the\s+)?capital(?:\s+city)?\s+of\s+canada\b",
             r"\bname\s+(?:the\s+)?canada'?s capital(?:\s+city)?\b",
             r"\bname\s+(?:the\s+)?capital(?:\s+city)?\s+of\s+canada\b",
         ),
@@ -43,8 +43,8 @@ CURATED_SIMPLE_FACTS = (
             r"\bcapital of japan\b",
             r"\bjapan'?s capital\b",
             r"\bcapital city of japan\b",
-            r"\b(?:what|where)\s+(?:city\s+is\s+)?(?:the\s+)?japan'?s capital(?:\s+city)?\b",
-            r"\b(?:what|where)\s+(?:city\s+is\s+)?(?:the\s+)?capital(?:\s+city)?\s+of\s+japan\b",
+            r"\b(?:what|where)\s+(?:city\s+)?is\s+(?:the\s+)?japan'?s capital(?:\s+city)?\b",
+            r"\b(?:what|where)\s+(?:city\s+)?is\s+(?:the\s+)?capital(?:\s+city)?\s+of\s+japan\b",
             r"\bname\s+(?:the\s+)?japan'?s capital(?:\s+city)?\b",
             r"\bname\s+(?:the\s+)?capital(?:\s+city)?\s+of\s+japan\b",
         ),
@@ -71,7 +71,7 @@ CURATED_SIMPLE_FACTS = (
         fact_id="pride_and_prejudice_author",
         question_patterns=(
             r"\bwho\s+(?:wrote|authored)\s+(?:the\s+novel\s+)?pride and prejudice\b",
-            r"\b(?:who is|what is)\s+(?:the\s+)?author of pride and prejudice\b",
+            r"\b(?:who is|what is|who was)\s+(?:the\s+)?author of pride and prejudice\b",
             r"\bname\s+(?:the\s+)?author of pride and prejudice\b",
             r"\bauthor of pride and prejudice\b",
             r"\bwriter of pride and prejudice\b",
@@ -87,7 +87,7 @@ CURATED_SIMPLE_FACTS = (
         fact_id="persistence_of_memory_painter",
         question_patterns=(
             r"\bwho\s+(?:painted|created)\s+(?:the\s+artwork\s+)?(?:the\s+)?persistence of memory\b",
-            r"\b(?:who is|what is)\s+(?:the\s+)?painter of the persistence of memory\b",
+            r"\b(?:who is|what is|who was)\s+(?:the\s+)?painter of the persistence of memory\b",
             r"\bname\s+(?:the\s+)?painter of the persistence of memory\b",
             r"\bpainter of the persistence of memory\b",
             r"\bartist of the persistence of memory\b",
@@ -142,10 +142,6 @@ def _canon_answer(fact: CuratedSimpleFact) -> str:
     return _normalize_fact_text(fact.canonical_answer)
 
 
-def _alias_pattern(alias: str) -> str:
-    return r"\b" + re.escape(alias) + r"\b"
-
-
 def _canon_candidate(fact: CuratedSimpleFact, candidate: str) -> str:
     normalized_candidate = _normalize_fact_text(candidate)
     if not normalized_candidate:
@@ -155,12 +151,9 @@ def _canon_candidate(fact: CuratedSimpleFact, candidate: str) -> str:
     if normalized_candidate == canonical_key:
         return canonical_key
 
-    candidate_words = tokenize(normalized_candidate, remove_stopwords=False)
     for alias in fact.aliases:
         alias_key = _normalize_fact_text(alias)
         if normalized_candidate == alias_key:
-            return canonical_key
-        if re.search(_alias_pattern(alias_key), normalized_candidate) and len(candidate_words) <= len(tokenize(alias_key, remove_stopwords=False)) + 2:
             return canonical_key
 
     return normalized_candidate
@@ -179,63 +172,41 @@ def _clean_candidate(candidate: str, fact: CuratedSimpleFact | None = None) -> s
     return normalized
 
 
-def _creator_patterns(fact: CuratedSimpleFact) -> tuple[str, ...]:
-    verbs = "|".join(re.escape(verb) for verb in fact.action_verbs)
-    roles = "|".join(re.escape(role) for role in fact.role_terms)
-    subject = "|".join(re.escape(alias) for alias in fact.subject_aliases)
-    candidate = r"(?P<candidate>[A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})"
-    return (
-        rf"{candidate}\s+(?:{verbs})\s+(?:{subject})\b",
-        rf"\b(?:the\s+)?(?:{roles})(?:\s+of\s+(?:{subject}))?\s+{_GENERIC_COPULA}\s+(?P<candidate>[^.?!,;]+)",
-        rf"{candidate}\s+{_GENERIC_COPULA}\s+(?:the\s+)?(?:{roles})\b",
-    )
-
-
-def _capital_patterns(fact: CuratedSimpleFact) -> tuple[str, ...]:
-    countries = "|".join(re.escape(alias) for alias in fact.subject_aliases)
-    candidate = r"(?P<candidate>[A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})"
-    return (
-        rf"{candidate}\s+{_GENERIC_COPULA}\s+[^.?!]*\b(?:{countries})\s+capital\b",
-        rf"{candidate}\s+{_GENERIC_COPULA}\s+[^.?!]*\bcapital(?:\s+city)?\s+of\s+(?:{countries})\b",
-        rf"\b(?:{countries})\s+capital(?:\s+city)?\s+{_GENERIC_COPULA}\s+(?P<candidate>[^.?!,;]+)",
-        rf"\b(?:the\s+)?capital(?:\s+city)?\s+of\s+(?:{countries})\s+{_GENERIC_COPULA}\s+(?P<candidate>[^.?!,;]+)",
-    )
-
-
-def _planet_patterns() -> tuple[str, ...]:
-    candidate = r"(?P<candidate>[A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})"
-    return (
-        rf"{candidate}\s+{_GENERIC_COPULA}\s+[^.?!]*\b(?:the\s+)?(?:largest|biggest)\s+planet(?:\s+in\s+the\s+solar\s+system)?\b",
-        rf"\b(?:the\s+)?(?:largest|biggest)\s+planet(?:\s+in\s+the\s+solar\s+system)?\s+{_GENERIC_COPULA}\s+(?P<candidate>[^.?!,;]+)",
-    )
-
-
-def _answer_patterns(fact: CuratedSimpleFact) -> tuple[str, ...]:
+def _fact_assertion(fact: CuratedSimpleFact, answer: str) -> tuple[str, bool] | None:
+    """Accept one complete assertion. An entity mention alone cannot validate additional clauses."""
+    value = safe_text(answer).replace("’", "'").strip().rstrip(".!").strip()
+    value = re.sub(r"\b(is|was|did)n't\b", r"\1 not", value, flags=re.I)
+    value = re.sub(r"\s+", " ", value)
+    if not value or re.search(r"[?!.,;:]|\b(?:or|but|except|maybe|probably|possibly|unsure|unknown)\b", value, re.I):
+        return None
+    # Preserve capitalization for unknown names so sentences such as "I don't know"
+    # cannot be mistaken for a competing answer. Known aliases are case insensitive.
+    aliases = "|".join(re.escape(alias) for alias in fact.aliases)
+    name = rf"(?P<candidate>(?:{aliases})|(?-i:[A-Z][\w'’-]+(?: [A-Z][\w'’-]+){{0,2}}))"
+    neg = r"(?P<neg>not )?"
+    subject = "(?:" + "|".join(re.escape(alias) for alias in fact.subject_aliases) + ")"
+    copula = rf"{_GENERIC_COPULA} {neg}"
+    patterns = [rf"(?:(?:the answer|answer|it|this|that) {_GENERIC_COPULA} )?{neg}{name}"]
     if fact.extraction_mode == "creator":
-        return _creator_patterns(fact)
-    if fact.extraction_mode == "capital":
-        return _capital_patterns(fact)
-    if fact.extraction_mode == "largest_planet":
-        return _planet_patterns()
-    return ()
-
-
-def _fact_candidate(fact: CuratedSimpleFact, answer: str) -> str:
-    for pattern in _answer_patterns(fact):
-        match = re.search(pattern, safe_text(answer), flags=re.IGNORECASE)
-        if not match:
-            continue
-        candidate = _clean_candidate(match.group("candidate"), fact)
-        if candidate:
-            return candidate
-
-    shell_match = _SHELL_RE.search(safe_text(answer))
-    if shell_match:
-        candidate = _clean_candidate(shell_match.group("candidate"), fact)
-        if candidate:
-            return candidate
-
-    return ""
+        role = "(?:" + "|".join(re.escape(role) for role in fact.role_terms) + ")"
+        verb = "(?:" + "|".join(re.escape(verb) for verb in fact.action_verbs) + ")"
+        role = rf"(?:the )?{role}(?: of {subject})?"
+        patterns.extend([
+            rf"{name} {verb} {subject}",
+            rf"{name} did (?P<neg>not) (?:write|author|paint|create) {subject}",
+        ])
+    elif fact.extraction_mode == "capital":
+        role = rf"(?:{subject} capital(?: city)?|(?:the )?capital(?: city)? of {subject})"
+    else:
+        role = r"(?:the )?(?:biggest|largest) planet(?: in the solar system)?"
+    patterns.extend([rf"{name} {copula}{role}", rf"{role} {copula}{name}"])
+    for pattern in patterns:
+        match = re.fullmatch(pattern, value, flags=re.I)
+        if match:
+            candidate = _clean_candidate(match["candidate"], fact)
+            if candidate and not re.search(r"\b(?:and|not|never|no)\b", candidate):
+                return candidate, bool(match.groupdict().get("neg"))
+    return None
 
 
 def _titlecase_candidate(answer: str, fact: CuratedSimpleFact | None) -> str:
@@ -268,9 +239,9 @@ def _titlecase_candidate(answer: str, fact: CuratedSimpleFact | None) -> str:
 
 
 def find_simple_fact(question: str) -> CuratedSimpleFact | None:
-    normalized_question = _normalize_fact_text(question)
+    normalized_question = _normalize_fact_text(question).rstrip("?.!")
     for fact in CURATED_SIMPLE_FACTS:
-        if any(re.search(pattern, normalized_question, flags=re.IGNORECASE) for pattern in fact.question_patterns):
+        if any(re.fullmatch(pattern, normalized_question, flags=re.IGNORECASE) for pattern in fact.question_patterns):
             return fact
     return None
 
@@ -283,19 +254,11 @@ def simple_fact_answer(question: str, answer: str) -> str:
 
     fact = find_simple_fact(question)
     if fact is not None:
-        candidate = _fact_candidate(fact, cleaned_answer)
-        if candidate:
-            return candidate
-
-        normalized_answer = _normalize_fact_text(cleaned_answer)
-        for alias in fact.aliases:
-            alias_key = _normalize_fact_text(alias)
-            if re.search(_alias_pattern(alias_key), normalized_answer):
-                return _canon_answer(fact)
-
-        candidate = _titlecase_candidate(cleaned_answer, fact)
-        if candidate:
-            return candidate
+        assertion = _fact_assertion(fact, cleaned_answer)
+        if assertion is None:
+            return _normalize_fact_text(cleaned_answer)
+        candidate, negated = assertion
+        return f"not {candidate}" if negated else candidate
 
     shell_match = _SHELL_RE.search(cleaned_answer)
     if shell_match:
@@ -321,18 +284,22 @@ def check_simple_fact(question: str, answer: str) -> dict | None:
     if fact is None:
         return None
 
-    raw_candidate = simple_fact_answer(question, answer)
-    if not raw_candidate:
+    assertion = _fact_assertion(fact, answer)
+    if assertion is None:
         return None
-
-    candidate = _canon_candidate(fact, raw_candidate)
+    candidate, negated = assertion
     canonical_key = _canon_answer(fact)
-    verdict = "correct" if candidate == canonical_key else "incorrect"
+    # Rejecting an alternative does not supply an answer to the question.
+    if negated and candidate != canonical_key:
+        return None
+    raw_candidate = f"not {candidate}" if negated else candidate
+    verdict = "correct" if candidate == canonical_key and not negated else "incorrect"
     return {
         "fact_id": fact.fact_id,
         "canonical_answer": fact.canonical_answer,
         "canonical_aliases": list(fact.aliases),
-        "candidate": candidate,
+        "candidate": raw_candidate,
+        "negated": negated,
         "raw_candidate": raw_candidate,
         "verdict": verdict,
     }

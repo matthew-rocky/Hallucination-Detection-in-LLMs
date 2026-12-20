@@ -18,7 +18,7 @@ export function ResultsPage({
   loadRiskSample: (risk: "Low" | "High", tab?: "askQuick" | "compareDetectors") => void;
 }) {
   const result = state.selectedResult;
-  if (!result) {
+  if (!result || !state.run) {
     return (
       <EmptyState
         icon={BookOpen}
@@ -28,13 +28,13 @@ export function ResultsPage({
       />
     );
   }
-  const other = state.results.filter((item) => item.method_name !== result.method_name);
+  const other = state.run.results.filter((item) => item.method_name !== result.method_name);
   return (
     <div className="w-full space-y-5">
       <div className="glass rounded-3xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h1 className="text-2xl font-semibold text-white">Results</h1><p className="mt-1 text-sm text-slate-400">Premium detector report powered by the shared backend result schema.</p></div>
-          <div className="flex flex-wrap gap-2">{state.results.map((r) => <button key={r.method_name} onClick={() => setSelectedResult(r.method_name)} className={`rounded-full px-3 py-2 text-xs ${r.method_name === result.method_name ? "bg-cyan-300 text-slate-950" : "bg-white/8 text-slate-300 hover:bg-white/12"}`}>{r.method_name}</button>)}</div>
+          <div className="flex flex-wrap gap-2">{state.run.results.map((r) => <button key={r.method_name} onClick={() => setSelectedResult(r.method_name)} className={`rounded-full px-3 py-2 text-xs ${r.method_name === result.method_name ? "bg-cyan-300 text-slate-950" : "bg-white/8 text-slate-300 hover:bg-white/12"}`}>{r.method_name}</button>)}</div>
         </div>
       </div>
       <VisualResultCard result={result} state={state} />

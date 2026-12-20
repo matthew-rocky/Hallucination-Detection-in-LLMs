@@ -320,12 +320,26 @@ def _title_spans(text: str) -> list[str]:
     return spans
 
 def _offline_error(backend_error: Exception | str | None) -> str:
-    detail = safe_text("" if backend_error is None else str(backend_error))
-    if not detail:
-        return "backend offline"
-    if "backend offline" in detail.lower():
-        return detail
-    return f"backend offline: {detail}"
+    """Keep diagnostics actionable without disclosing exceptions, local paths or request contents."""
+    detail = str(backend_error or "").lower()
+    for category in ("torch import failed", "transformers import failed", "model/tokenizer load failed"):
+        if category in detail:
+            hint = ": missing local weights" if "missing local weights" in detail else ""
+            return f"backend offline: {category}{hint}"
+    return "backend offline"
+
+
+def public_model_name(model_name: str) -> str:
+    """Only expose public-style model identifiers, never absolute or relative file paths."""
+    if re.fullmatch(r"[A-Za-z0-9][\w.-]*(?:/[A-Za-z0-9][\w.-]*)?", model_name):
+        return model_name
+    return "local model"
+
+
+def _scope_guard(question: str, text_features: dict[str, Any]) -> bool:
+    """A known question with no standalone answer has incomplete fact-bank coverage."""
+    return find_simple_fact(question) is not None and text_features.get("simple_fact_sanity") is None
+
 
 def _bare_time_answer(answer_text: str, *, answer_years: set[str], features: dict[str, Any]) -> bool:
     if features["claim_count"] > 2 or features["word_count"] > 6 or features["number_count"] > 3:

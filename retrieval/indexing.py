@@ -1,6 +1,9 @@
 """Vector indexing for local retrieval-backed detectors."""
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
+import json
 from pathlib import Path
 import pickle
 
@@ -8,6 +11,19 @@ import numpy as np
 
 from .chunking import SourceDoc, chunk_documents
 from .embeddings import TextEmbedder, EmbedderState, make_embedder, cosine_similarity, restore_embedder
+
+
+_indexes: ContextVar[dict | None] = ContextVar("retrieval_indexes", default=None)
+
+
+@contextmanager
+def request_index_cache():
+    """Share identical indexes only within this analysis, including on exceptions."""
+    token = _indexes.set({})
+    try:
+        yield
+    finally:
+        _indexes.reset(token)
 
 
 @dataclass(slots=True)
@@ -50,6 +66,16 @@ class VectorIndex:
         max_chars: int = 420,
         overlap: int = 1,
     ) -> "VectorIndex":
+        # Custom embedders can have mutable, caller-owned fitting state.
+        cache = _indexes.get() if embedder is None else None
+        if cache is not None:
+            key = (preferred_backend, model_name, max_sentences, max_chars, overlap, tuple(
+                (doc.document_id, doc.title, doc.text, doc.source_type,
+                 json.dumps(doc.metadata, sort_keys=True, default=str))
+                for doc in documents
+            ))
+            if key in cache:
+                return cache[key]
         resolved_embedder = embedder or make_embedder(
             preferred_backend=preferred_backend,
             model_name=model_name,
@@ -63,12 +89,15 @@ class VectorIndex:
         texts = [chunk["text"] for chunk in chunks]
         resolved_embedder.fit(texts)
         embeddings = resolved_embedder.encode(texts)
-        return cls(
+        index = cls(
             chunks=chunks,
             embeddings=embeddings,
             embedder=resolved_embedder,
             index_backend="numpy-cosine",
         )
+        if cache is not None:
+            cache[key] = index
+        return index
 
     def is_empty(self) -> bool:
         return not self.chunks or self.embeddings.size == 0

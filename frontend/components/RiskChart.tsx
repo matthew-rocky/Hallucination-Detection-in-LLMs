@@ -6,8 +6,8 @@ import type { DetectorResult } from "@/lib/types";
 export function RiskChart({ results }: { results: DetectorResult[] }) {
   const data = results.map((result) => ({
     method: result.method_name.replace(" Check", "").replace(" Verification", ""),
-    risk: result.risk_score ?? 0,
-    confidence: result.confidence == null ? 0 : Math.round(result.confidence * 100)
+    risk: result.risk_score,
+    confidence: result.confidence == null ? null : Math.round(result.confidence * 100)
   }));
 
   if (!results.length) {

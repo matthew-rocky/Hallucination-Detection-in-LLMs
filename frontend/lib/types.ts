@@ -108,7 +108,7 @@ export interface AnalysisSummary {
   low: number;
   medium: number;
   high: number;
-  avg_risk: number;
+  avg_risk: number | null;
 }
 
 export interface AnalyzeResponse {
@@ -148,24 +148,20 @@ export interface DashboardState extends StudioForm {
   selectedMethods: string[];
   uploadedFiles: File[];
   loadedSample?: SampleCase;
-  results: DetectorResult[];
+  run?: AnalysisHistoryItem;
+  reviewingHistory?: boolean;
   selectedResult?: DetectorResult;
-  summary?: AnalysisSummary;
   analysisHistory: AnalysisHistoryItem[];
   loading: boolean;
   error: string;
   lastRunAt?: string;
-  lastAnalyzedSampleId?: string;
 }
 
-export interface AnalysisHistoryItem {
+export interface AnalysisHistoryItem extends AnalyzeResponse {
   id: string;
   timestamp: string;
-  mode: Mode;
-  selected_methods: string[];
+  question: string;
+  answer: string;
   question_preview: string;
-  summary: AnalysisSummary;
-  highest_risk_method?: string;
-  highest_risk_label?: string;
-  avg_risk: number;
+  top?: DetectorResult;
 }

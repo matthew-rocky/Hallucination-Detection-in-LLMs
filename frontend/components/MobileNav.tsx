@@ -5,6 +5,7 @@ import { Network, Play, X } from "lucide-react";
 import { normalizeRiskLabel } from "@/lib/risk";
 import type { DashboardState, TabId } from "@/lib/types";
 import { tabs } from "./Sidebar";
+import { useDialogFocus } from "@/lib/useDialogFocus";
 
 export function MobileNav({
   open,
@@ -21,6 +22,7 @@ export function MobileNav({
   state: DashboardState;
   onRunSample: () => void;
 }) {
+  const dialog = useDialogFocus(open, onClose);
   const lastRisk = state.selectedResult?.risk_label;
   const modeLabel = state.mode === "compare" ? "Compare Detectors" : "ASK Quick Mode";
 
@@ -33,6 +35,8 @@ export function MobileNav({
     <AnimatePresence>
       {open && (
         <motion.div
+          {...dialog}
+          aria-label="Navigation"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -68,6 +72,7 @@ export function MobileNav({
                 return (
                   <button
                     key={tab.id}
+                    aria-current={active ? "page" : undefined}
                     onClick={() => selectTab(tab.id)}
                     className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm transition ${
                       active ? "bg-cyan-300 text-slate-950 shadow-glow" : "text-slate-300 hover:bg-white/8 hover:text-white"

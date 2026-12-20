@@ -50,7 +50,7 @@ export function AskStudioPage({
           <h2 className="text-sm font-semibold text-white">Method chips</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {state.methods.map((method: MethodInfo) => (
-              <button key={method.name} onClick={() => toggleMethod(method.name)} className={`rounded-full px-3 py-2 text-xs transition ${state.selectedMethods.includes(method.name) ? "bg-cyan-300 text-slate-950 shadow-glow" : "bg-white/8 text-slate-300 hover:bg-white/12"}`}>{method.name}</button>
+              <button key={method.name} aria-pressed={state.selectedMethods.includes(method.name)} onClick={() => toggleMethod(method.name)} className={`rounded-full px-3 py-2 text-xs transition ${state.selectedMethods.includes(method.name) ? "bg-cyan-300 text-slate-950 shadow-glow" : "bg-white/8 text-slate-300 hover:bg-white/12"}`}>{method.name}</button>
             ))}
           </div>
         </div>
@@ -63,14 +63,14 @@ export function AskStudioPage({
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-3">
-          <textarea value={state.question} onChange={(e) => setField("question", e.target.value)} placeholder="Question / prompt" className="min-h-28 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none transition focus:border-cyan-300/60" />
-          <textarea value={state.answer} onChange={(e) => setField("answer", e.target.value)} placeholder="LLM answer to evaluate" className="min-h-40 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none transition focus:border-cyan-300/60" />
+          <textarea aria-label="Question or prompt" value={state.question} onChange={(e) => setField("question", e.target.value)} placeholder="Question / prompt" className="min-h-28 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none transition focus:border-cyan-300/60" />
+          <textarea aria-label="LLM answer to evaluate" value={state.answer} onChange={(e) => setField("answer", e.target.value)} placeholder="LLM answer to evaluate" className="min-h-40 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none transition focus:border-cyan-300/60" />
           <details className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl">
             <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-white"><SlidersHorizontal size={16} /> Optional source, evidence, and sampled answers</summary>
             <div className="mt-4 grid grid-cols-1 gap-3 xl:grid-cols-3">
-              <textarea value={state.source_text} onChange={(e) => setField("source_text", e.target.value)} placeholder="Source text" className="min-h-32 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none" />
-              <textarea value={state.evidence_text} onChange={(e) => setField("evidence_text", e.target.value)} placeholder="Evidence text" className="min-h-32 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none" />
-              <textarea value={state.sampled_answers_text} onChange={(e) => setField("sampled_answers_text", e.target.value)} placeholder="Sampled answers" className="min-h-32 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none" />
+              <textarea aria-label="Source text" value={state.source_text} onChange={(e) => setField("source_text", e.target.value)} placeholder="Source text" className="min-h-32 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none" />
+              <textarea aria-label="Evidence text" value={state.evidence_text} onChange={(e) => setField("evidence_text", e.target.value)} placeholder="Evidence text" className="min-h-32 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none" />
+              <textarea aria-label="Sampled answers" value={state.sampled_answers_text} onChange={(e) => setField("sampled_answers_text", e.target.value)} placeholder="Sampled answers" className="min-h-32 rounded-2xl border border-white/10 bg-slate-950/60 p-4 text-sm outline-none" />
             </div>
           </details>
           <button disabled={!state.backendOnline || state.loading} onClick={run} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-cyan-300 px-5 py-4 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-50"><Send size={17} /> Check this answer</button>

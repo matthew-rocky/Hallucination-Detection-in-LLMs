@@ -18,6 +18,8 @@ but the canonical cross-method schema is:
 """
 
 from typing import Any
+from .calibration import apply_calibration
+from .entailment import backend_name
 
 
 LOW_RISK_MAX = 0.33
@@ -94,7 +96,10 @@ def make_result(
     norm_score = clip_probability(score)
     norm_conf = clip_probability(confidence)
     meta = _prepare_metadata(metadata, details, impl_status)
-    label = probability_to_label(norm_score)
+    if method_name not in ("Internal-Signal Baseline", "SEP-Inspired Internal Signal"):
+        meta["nli_backend"] = backend_name()
+    # The dashboard uses the one-decimal, 0–100 value. Keep boundary labels consistent.
+    label = probability_to_label(risk_to_prob(prob_to_risk(norm_score)))
 
     result = {
         "method_name": method_name,
@@ -121,7 +126,7 @@ def make_result(
         "risk_label": label,
     }
     result.update(extra_fields)
-    return result
+    return apply_calibration(result)
 
 
 def make_unavailable(

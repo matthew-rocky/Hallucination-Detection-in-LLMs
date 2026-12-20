@@ -2,6 +2,7 @@
 
 from typing import Any, Iterable
 
+from utils.text_utils import extract_claims
 from detectors.base import (
     make_result,
     make_unavailable,
@@ -53,25 +54,54 @@ def score_with_conflicts(
     contradicted_statuses: tuple[str, ...] = ("contradicted",),
     default_score: float | None = None,
 ) -> float | None:
-    """Aggregate claim scores while letting decisive contradictions dominate."""
+    """Preserve a flag on any unsupported claim, even among many true claims.
+
+    Contradiction and lack of evidence remain distinct in the findings and use
+    the method's own severity. Unresolved claims must not be averaged away.
+    """
     paired = [
         (clip_score(score), (status or "").strip().lower())
-        for score, status in zip(claim_scores, claim_statuses)
+        for score, status in zip(claim_scores, claim_statuses, strict=True)
         if score is not None
     ]
     if not paired:
         return clip_score(default_score)
 
-    values = [score for score, _status in paired if score is not None]
-    mean_score = clip_score(sum(values) / len(values))
-    contradiction_values = [
-        score
-        for score, status in paired
-        if status in {item.lower() for item in contradicted_statuses}
-    ]
-    if contradiction_values:
-        return clip_score(max([mean_score or 0.0, *contradiction_values]))
-    return mean_score
+    mean_score = sum(score for score, _ in paired) / len(paired)
+    flagged = {"unsupported", "insufficient evidence", "unresolved", "unclear"}
+    flagged.update(status.lower() for status in contradicted_statuses)
+    return max([mean_score, *(score for score, status in paired if status in flagged)])
+
+
+def apply_claim_coverage(
+    answer: str,
+    findings: list[dict[str, Any]],
+    risk_score: float | None,
+    summary: str,
+) -> tuple[float | None, str, dict[str, int | bool]]:
+    """Expose extraction limits and failed checks before assigning a final label.
+
+    Workflows bound expensive evidence checks independently (e.g. six CoVe
+    questions). Only extraction is repeated, without that cap. The risk score
+    here uses the 0–100 scale. Incomplete coverage requires manual review,
+    but does not mean the omitted text was contradicted.
+    """
+    total = len(extract_claims(answer, max_claims=None))
+    checked = sum(
+        item.get("status") != "not_checked" and item.get("score") is not None
+        for item in findings
+    )
+    coverage = {
+        "total": total,
+        "checked": checked,
+        "unchecked": total - checked,
+        "truncated": len(findings) < total,
+    }
+    if checked < total:
+        summary = f"Partial review. Checked {checked} of {total} extracted claims. {summary}"
+        if risk_score is not None:
+            risk_score = max(risk_score, STATUS_TO_RISK["unclear"])
+    return risk_score, summary, coverage
 
 
 def classify_support(

@@ -24,7 +24,7 @@ import {
   Sparkles,
   Wrench
 } from "lucide-react";
-import { getRiskTheme, normalizeRiskScore, riskLabelFromScore } from "@/lib/risk";
+import { classifyClaim, confidenceText, getRiskTheme, normalizeRiskScore, scoreText } from "@/lib/risk";
 import type { DashboardState, DetectorResult } from "@/lib/types";
 import { RiskBadge } from "./RiskBadge";
 
@@ -64,28 +64,29 @@ function wordCount(text: string) {
 }
 
 function claimScore(claim: RecordValue) {
-  const raw = claim.score ?? claim.risk_score ?? claim.confidence;
+  const raw = claim.score ?? claim.risk_score;
+  if (raw == null || raw === "") return null;
   if (typeof raw === "number") return normalizeRiskScore(raw);
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? normalizeRiskScore(parsed) : null;
 }
 
 function statusVisual(status: string) {
-  const value = status.toLowerCase();
-  if (/support|verified|low_risk|low|pass/.test(value)) {
+  const value = classifyClaim(status);
+  if (value === "supported" || value === "low") {
     return { icon: CheckCircle2, cls: "border-emerald-300/30 bg-emerald-400/12 text-emerald-100", accent: "border-l-emerald-300", glow: "hover:shadow-[0_0_34px_rgba(16,185,129,0.18)]" };
   }
-  if (/contradict|high_risk|high|fail|false|error/.test(value)) {
+  if (value === "high") {
     return { icon: AlertTriangle, cls: "border-rose-300/35 bg-rose-500/12 text-rose-100", accent: "border-l-rose-400", glow: "hover:shadow-[0_0_38px_rgba(244,63,94,0.22)]" };
   }
-  if (/mixed|weakly_supported|weak|unclear|medium_risk|medium|partial/.test(value)) {
+  if (value === "mixed") {
     return { icon: Info, cls: "border-amber-300/35 bg-amber-400/14 text-yellow-100", accent: "border-l-amber-300", glow: "hover:shadow-[0_0_34px_rgba(251,191,36,0.20)]" };
   }
   return { icon: FileSearch, cls: "border-violet-300/25 bg-violet-400/12 text-violet-100", accent: "border-l-violet-300", glow: "hover:shadow-[0_0_30px_rgba(167,139,250,0.18)]" };
 }
 
 function HeaderIcon({ theme }: { theme: RiskTheme }) {
-  const Icon = theme.level === "high" ? ShieldAlert : theme.level === "medium" ? Radar : ShieldCheck;
+  const Icon = theme.level === "high" ? ShieldAlert : theme.level === "medium" ? Radar : theme.level === "low" ? ShieldCheck : Info;
   return (
     <motion.div
       initial={{ scale: 0.86, opacity: 0, rotate: -6 }}
@@ -99,11 +100,11 @@ function HeaderIcon({ theme }: { theme: RiskTheme }) {
   );
 }
 
-function RiskGauge({ score, theme }: { score: number; theme: RiskTheme }) {
+function RiskGauge({ score, theme }: { score: number | null; theme: RiskTheme }) {
   const radius = 78;
   const circumference = 2 * Math.PI * radius;
-  const dash = circumference * (score / 100);
-  const markerAngle = (score / 100) * 360 - 90;
+  const dash = circumference * ((score ?? 0) / 100);
+  const markerAngle = ((score ?? 0) / 100) * 360 - 90;
   const markerX = 110 + radius * Math.cos((markerAngle * Math.PI) / 180);
   const markerY = 110 + radius * Math.sin((markerAngle * Math.PI) / 180);
 
@@ -125,7 +126,7 @@ function RiskGauge({ score, theme }: { score: number; theme: RiskTheme }) {
         <svg viewBox="0 0 220 220" className="relative h-64 w-64 -rotate-90">
           <circle cx="110" cy="110" r={radius} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="18" />
           <circle cx="110" cy="110" r={radius} fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="34" />
-          <motion.circle
+          {score != null && <motion.circle
             cx="110"
             cy="110"
             r={radius}
@@ -138,8 +139,8 @@ function RiskGauge({ score, theme }: { score: number; theme: RiskTheme }) {
             animate={{ strokeDasharray: `${dash} ${circumference - dash}` }}
             transition={{ duration: 1.15, ease: "easeOut" }}
             filter="drop-shadow(0 0 14px currentColor)"
-          />
-          <motion.circle
+          />}
+          {score != null && <motion.circle
             cx={markerX}
             cy={markerY}
             r="7"
@@ -149,19 +150,19 @@ function RiskGauge({ score, theme }: { score: number; theme: RiskTheme }) {
             initial={{ scale: 0, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ delay: 0.9, duration: 0.28 }}
-          />
+          />}
         </svg>
         <div className="ai-content-absolute inset-0 grid place-items-center text-center">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-slate-400">Hallucination Risk</p>
-            <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }} className={`mt-2 text-6xl font-black tracking-tight ${theme.strongText}`}>{Math.round(score)}</motion.p>
+            <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }} className={`mt-2 text-6xl font-black tracking-tight ${theme.strongText}`}>{scoreText(score)}</motion.p>
             <p className={`mt-2 px-4 text-sm font-semibold leading-6 ${theme.text}`}>{theme.levelText}</p>
           </div>
         </div>
       </div>
       <div className="relative z-10 mx-auto mt-5 w-[88%]">
         <div className="relative h-2 rounded-full bg-gradient-to-r from-emerald-400 via-yellow-300 to-rose-500 shadow-[0_0_24px_rgba(255,255,255,0.08)]">
-          <motion.div initial={{ left: "0%" }} animate={{ left: `${score}%` }} transition={{ duration: 1.05, ease: "easeOut" }} className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-2xl" style={{ backgroundColor: theme.stroke }} />
+          {score != null && <motion.div initial={{ left: "0%" }} animate={{ left: `${score}%` }} transition={{ duration: 1.05, ease: "easeOut" }} className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-2xl" style={{ backgroundColor: theme.stroke }} />}
         </div>
         <div className="mt-3 grid grid-cols-3 text-center text-[11px] font-bold uppercase tracking-[0.14em]">
           <span className={theme.level === "low" ? "text-emerald-200" : "text-slate-500"}>Low</span>
@@ -209,7 +210,7 @@ function ClaimFindingCard({ claim, index }: { claim: RecordValue; index: number 
       </div>
       <p className="mt-4 text-base leading-7 text-slate-100">{readableRecord(claim, ["claim", "text", "statement"], 360)}</p>
       <div className="mt-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
-        <div className="rounded-2xl bg-white/[0.045] p-3"><p className="text-xs uppercase tracking-[0.14em] text-slate-500">Score</p><p className="mt-1 font-semibold text-white">{textValue(claim.score ?? claim.risk_score ?? claim.confidence, "N/A")}</p></div>
+        <div className="rounded-2xl bg-white/[0.045] p-3"><p className="text-xs uppercase tracking-[0.14em] text-slate-500">Score</p><p className="mt-1 font-semibold text-white">{textValue(score, "N/A")}</p></div>
         <div className="rounded-2xl bg-white/[0.045] p-3"><p className="text-xs uppercase tracking-[0.14em] text-slate-500">Evidence</p><p className="mt-1 line-clamp-3 leading-6 text-slate-300">{readableRecord(claim, ["evidence", "source_snippet", "matched_text", "best_match"], 220)}</p></div>
       </div>
       {score != null && (
@@ -314,15 +315,21 @@ function TraceTimelinePanel({ result }: { result: DetectorResult }) {
   );
 }
 
-function DecisionSummary({ theme, result, statusCounts, evidenceMode }: { theme: RiskTheme; result: DetectorResult; statusCounts: { supported: number; mixed: number; high: number; insufficient: number }; evidenceMode: string }) {
-  const priority = theme.level === "high" ? "High priority" : theme.level === "medium" ? "Review recommended" : "Low priority";
+function DecisionSummary({ theme, result, statusCounts, evidenceMode }: { theme: RiskTheme; result: DetectorResult; statusCounts: { supported: number; low: number; mixed: number; high: number; insufficient: number }; evidenceMode: string }) {
+  const priority = theme.level === "high" ? "High priority" : theme.level === "medium" ? "Review recommended" : theme.level === "low" ? "Low priority" : "Unavailable";
   const claimTotal = result.claim_findings?.length ?? 0;
   const evidenceAvailable = Boolean((result.evidence?.length ?? 0) + (result.citations?.length ?? 0));
-  const message = theme.level === "high"
+  const message = theme.level === "unavailable"
+    ? "No risk estimate was returned. Check the detector explanation before relying on this answer."
+    : statusCounts.insufficient > 0
+      ? `The detector found insufficient evidence for ${statusCounts.insufficient} of ${claimTotal} claims. Review those claims against a source.`
+    : theme.level === "high"
     ? `This answer should be reviewed carefully. The detector returned ${statusCounts.high} high-risk claim${statusCounts.high === 1 ? "" : "s"} out of ${claimTotal}.`
     : theme.level === "medium"
       ? `This answer needs review. The detector returned ${statusCounts.mixed} mixed or unclear claim${statusCounts.mixed === 1 ? "" : "s"} out of ${claimTotal}.`
-      : `This answer appears lower risk for this method. The detector returned ${statusCounts.supported} supported claim${statusCounts.supported === 1 ? "" : "s"} out of ${claimTotal}.`;
+      : statusCounts.low > 0
+        ? `This method flagged ${statusCounts.low} of ${claimTotal} claims as low risk. Source support requires a separate evidence check.`
+        : `This answer appears lower risk for this method. The detector returned ${statusCounts.supported} supported claim${statusCounts.supported === 1 ? "" : "s"} out of ${claimTotal}.`;
   return (
     <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22 }} className={`glass-panel-ai rounded-3xl border ${theme.border} ${theme.bg} p-5 shadow-xl backdrop-blur-xl`}>
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -334,7 +341,7 @@ function DecisionSummary({ theme, result, statusCounts, evidenceMode }: { theme:
       </div>
       <p className="mt-4 max-w-4xl text-base leading-8 text-slate-200">{message}</p>
       <div className="mt-4 flex flex-wrap gap-2 text-xs">
-        <span className="rounded-full bg-white/8 px-3 py-1 text-slate-200">Risk {Math.round(theme.score)}</span>
+        <span className="rounded-full bg-white/8 px-3 py-1 text-slate-200">Risk {scoreText(theme.score)}</span>
         <span className="rounded-full bg-white/8 px-3 py-1 text-slate-200">{evidenceMode}</span>
         <span className="rounded-full bg-white/8 px-3 py-1 text-slate-200">{evidenceAvailable ? "Evidence records available" : "No external evidence records"}</span>
       </div>
@@ -357,26 +364,16 @@ function TechnicalMetadata({ result }: { result: DetectorResult }) {
 }
 
 export function VisualResultCard({ result, state }: { result: DetectorResult; state: DashboardState }) {
-  const rawScore = result.risk_score ?? result.score;
-  const riskScore = normalizeRiskScore(rawScore);
-  const theme = getRiskTheme(rawScore, result.risk_label || result.label || riskLabelFromScore(riskScore));
-  const confidence = result.confidence == null ? null : Math.round(normalizeRiskScore(result.confidence));
-  const claims = (result.claim_findings ?? []).slice(0, 8);
+  if (!state.run) return null;
+  const riskScore = result.risk_score;
+  const theme = getRiskTheme(riskScore, result.risk_label);
+  const claims = result.claim_findings ?? [];
   const HeaderMark = theme.level === "high" ? ShieldAlert : theme.level === "medium" ? Activity : ShieldCheck;
   const family = `${result.family} ${result.method_name}`.toLowerCase();
   const EvidenceIcon = /critic|tool/.test(family) ? Wrench : /retrieval|rag/.test(family) ? Database : /source|evidence|ground/.test(family) ? FileSearch : /verification|cove/.test(family) ? GitBranch : BrainCircuit;
   const evidenceMode = /critic|tool/.test(family) ? "Tool-assisted" : /retrieval|rag/.test(family) ? "Retrieval grounded" : /source|evidence|ground/.test(family) ? "Source grounded" : /verification|cove/.test(family) ? "Verification based" : "Internal signal only";
-  const statusCounts = (result.claim_findings ?? []).reduce<{ supported: number; mixed: number; high: number; insufficient: number }>(
-    (acc, claim) => {
-      const value = statusLabel(claim).toLowerCase();
-      if (/support|verified|low_risk|low|pass/.test(value)) acc.supported += 1;
-      else if (/contradict|high_risk|high|fail|false|error/.test(value)) acc.high += 1;
-      else if (/mixed|weakly_supported|weak|unclear|medium_risk|medium|partial/.test(value)) acc.mixed += 1;
-      else acc.insufficient += 1;
-      return acc;
-    },
-    { supported: 0, mixed: 0, high: 0, insufficient: 0 }
-  );
+  const statusCounts = { supported: 0, low: 0, mixed: 0, high: 0, insufficient: 0 };
+  for (const claim of claims) statusCounts[classifyClaim(statusLabel(claim))] += 1;
   const why = [
     result.summary || result.explanation,
     result.claim_findings?.length ? `${result.claim_findings.length} claim finding(s) returned by ${result.method_name}.` : "",
@@ -400,7 +397,7 @@ export function VisualResultCard({ result, state }: { result: DetectorResult; st
             <div className="min-w-0">
               <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.3em] text-cyan-200"><Sparkles size={14} /> Detector Result</p>
               <h2 className="mt-3 text-3xl font-black tracking-tight text-white md:text-4xl">{result.method_name}</h2>
-              <p className={`mt-2 flex items-center gap-2 text-base font-semibold ${theme.text}`}><HeaderMark size={18} /> AI safety scan complete | {theme.levelText}</p>
+              <p className={`mt-2 flex items-center gap-2 text-base font-semibold ${theme.text}`}><HeaderMark size={18} /> {theme.level === "unavailable" ? "Scan unavailable" : "AI safety scan complete"} | {theme.levelText}</p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <RiskBadge label={theme.label} />
                 <span className="rounded-full bg-cyan-300/10 px-3 py-1 text-xs font-semibold text-cyan-100">{result.family}</span>
@@ -410,8 +407,8 @@ export function VisualResultCard({ result, state }: { result: DetectorResult; st
             </div>
           </div>
           <div className="grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-3 xl:w-full xl:max-w-[520px]">
-            <MetricTile icon={Gauge} label="Risk" value={Math.round(riskScore)} detail="Normalized score" delay={0.08} theme={theme} accented />
-            <MetricTile icon={BadgeCheck} label="Confidence" value={confidence == null ? "N/A" : `${confidence}%`} detail="Backend confidence" delay={0.14} />
+            <MetricTile icon={Gauge} label="Risk" value={scoreText(riskScore)} detail="Normalized score" delay={0.08} theme={theme} accented />
+            <MetricTile icon={BadgeCheck} label="Confidence" value={confidenceText(result.confidence)} detail="Backend confidence" delay={0.14} />
             <MetricTile icon={Activity} label="Claims" value={result.claim_findings?.length ?? 0} detail="Checked findings" delay={0.2} />
           </div>
         </div>
@@ -444,13 +441,13 @@ export function VisualResultCard({ result, state }: { result: DetectorResult; st
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="glass-panel-ai rounded-3xl border border-white/10 bg-white/[0.045] p-6 shadow-xl backdrop-blur-xl transition hover:border-cyan-300/25">
               <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-cyan-200"><FileSearch size={15} /> Question</p>
-              <p className="text-base leading-8 text-slate-200">{short(state.question, 560)}</p>
-              <div className="mt-4 flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-cyan-300/10 px-3 py-1 text-cyan-100">Input prompt</span><span className="rounded-full bg-white/8 px-3 py-1 text-slate-300">{wordCount(state.question)} words</span><span className="rounded-full bg-white/8 px-3 py-1 text-slate-300">{result.method_name}</span></div>
+              <p className="text-base leading-8 text-slate-200">{short(state.run.question, 560)}</p>
+              <div className="mt-4 flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-cyan-300/10 px-3 py-1 text-cyan-100">Input prompt</span><span className="rounded-full bg-white/8 px-3 py-1 text-slate-300">{wordCount(state.run.question)} words</span><span className="rounded-full bg-white/8 px-3 py-1 text-slate-300">{result.method_name}</span></div>
             </div>
             <div className="glass-panel-ai rounded-3xl border border-white/10 bg-white/[0.045] p-6 shadow-xl backdrop-blur-xl transition hover:border-fuchsia-300/25">
               <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-fuchsia-200"><ShieldAlert size={15} /> Evaluated answer</p>
-              <p className="text-base leading-8 text-slate-200">{short(state.answer, 560)}</p>
-              <div className="mt-4 flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-fuchsia-300/10 px-3 py-1 text-fuchsia-100">Evaluated response</span><span className="rounded-full bg-white/8 px-3 py-1 text-slate-300">{wordCount(state.answer)} words</span><span className="rounded-full bg-white/8 px-3 py-1 text-slate-300">{result.claim_findings?.length ?? 0} claims</span></div>
+              <p className="text-base leading-8 text-slate-200">{short(state.run.answer, 560)}</p>
+              <div className="mt-4 flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-fuchsia-300/10 px-3 py-1 text-fuchsia-100">Evaluated response</span><span className="rounded-full bg-white/8 px-3 py-1 text-slate-300">{wordCount(state.run.answer)} words</span><span className="rounded-full bg-white/8 px-3 py-1 text-slate-300">{result.claim_findings?.length ?? 0} claims</span></div>
             </div>
             <div className="glass-panel-ai rounded-3xl border border-white/10 bg-white/[0.045] p-6 shadow-xl backdrop-blur-xl lg:col-span-2">
               <h3 className="text-xl font-bold text-white">Explanation</h3>
@@ -470,7 +467,7 @@ export function VisualResultCard({ result, state }: { result: DetectorResult; st
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h3 className="flex items-center gap-2 text-2xl font-black text-white"><BookOpenCheck size={22} /> Claim findings</h3>
             <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-              <span className="rounded-full border border-emerald-300/25 bg-emerald-400/10 px-3 py-1 text-emerald-100">{statusCounts.supported} supported</span>
+              <span className="rounded-full border border-emerald-300/25 bg-emerald-400/10 px-3 py-1 text-emerald-100">{statusCounts.low ? `${statusCounts.low} low-risk` : `${statusCounts.supported} supported`}</span>
               <span className="rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1 text-yellow-100">{statusCounts.mixed} mixed</span>
               <span className="rounded-full border border-rose-300/30 bg-rose-500/10 px-3 py-1 text-rose-100">{statusCounts.high} high-risk</span>
               <span className="rounded-full border border-violet-300/25 bg-violet-400/10 px-3 py-1 text-violet-100">{statusCounts.insufficient} insufficient</span>

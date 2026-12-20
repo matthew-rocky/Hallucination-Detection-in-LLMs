@@ -1,6 +1,8 @@
 """Embedding backends for the local retrieval pipeline."""
 
 from collections import Counter
+from functools import lru_cache
+from threading import Lock
 from dataclasses import dataclass
 import pickle
 
@@ -42,6 +44,17 @@ class TextEmbedder:
         return EmbedderState(self.backend_name, self.model_name, None)
 
 
+_load_lock = Lock()
+
+
+@lru_cache(maxsize=2)
+def _load_encoder(model_name: str):
+    """Cache immutable weights only. Indexes and submitted text stay request-local."""
+    from sentence_transformers import SentenceTransformer
+
+    return SentenceTransformer(model_name, device="cpu")
+
+
 class SentenceEmbedder(TextEmbedder):
     """Sentence-transformer embeddings with a local fallback path."""
 
@@ -49,9 +62,8 @@ class SentenceEmbedder(TextEmbedder):
 
     def __init__(self, model_name: str = "all-MiniLM-L6-v2") -> None:
         super().__init__(model_name)
-        from sentence_transformers import SentenceTransformer
-
-        self.model = SentenceTransformer(model_name, device="cpu")
+        with _load_lock:
+            self.model = _load_encoder(model_name)
 
     def encode(self, texts: list[str]) -> np.ndarray:
         if not texts:

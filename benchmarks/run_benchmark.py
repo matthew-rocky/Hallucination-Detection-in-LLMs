@@ -1,214 +1,277 @@
-"""CLI harness that evaluates detector methods against a labeled dataset.
-
-Example usage:
-
-    python -m benchmarks.run_benchmark --dataset synthetic
-    python -m benchmarks.run_benchmark --dataset halueval_qa --limit 300
-    python -m benchmarks.run_benchmark --dataset synthetic --methods "Internal-Signal Baseline,Source-Grounded Consistency"
-"""
+"""Run a paired benchmark with explicit provenance and simple control methods."""
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import platform
+import re
 import sys
 import time
+from collections import Counter, defaultdict
+from dataclasses import asdict
+from importlib import metadata
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 from backend.services.detector_service import METHOD_RUNNERS
-from benchmarks.datasets import BenchmarkExample, load_dataset
+from benchmarks.datasets import HALUEVAL_QA_CACHE, HALUEVAL_QA_URL, BenchmarkExample, load_dataset
 from benchmarks.metrics import compute_auroc, metrics_at_threshold, sweep_best_threshold
 
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 ALL_METHODS = list(METHOD_RUNNERS)
-FIXED_THRESHOLD = 50.0  # matches the app's own Medium/High risk boundary
+FIXED_THRESHOLD = 50.0  # Binary experiment only. The dashboard has three risk bands.
+SEP = "SEP-Inspired Internal Signal"
+PROVENANCE_FIELDS = (
+    "result_origin", "backend_model_name", "backend_status", "device", "retrieval_backend",
+    "index_backend", "similarity_backend", "num_samples", "sample_count", "implementation_status",
+    "nli_backend", "nli_model", "nli_model_name", "model_name",
+)
 
 
-def _run_method(method_name: str, example: BenchmarkExample) -> dict[str, Any] | None:
-    runner = METHOD_RUNNERS[method_name]
+def _missing_overlap(example: BenchmarkExample) -> float:
+    """Percentage of distinct answer tokens missing from the evidence."""
+    answer = set(re.findall(r"\w+", example.answer.casefold()))
+    evidence = set(re.findall(r"\w+", example.evidence_text.casefold()))
+    return 100 * len(answer - evidence) / max(1, len(answer))
+
+
+def _length(example: BenchmarkExample) -> float:
+    words = len(example.answer.split())
+    return 100 * words / (words + 5)
+
+
+BASELINES = {
+    "Flag everything": lambda example: 100.0,
+    "Ends in a period": lambda example: 100.0 if example.answer.rstrip().endswith(".") else 0.0,
+    "Word count (at least 5)": _length,
+    "Missing token overlap (at least 50%)": _missing_overlap,
+}
+
+
+def _predict(method: str, example: BenchmarkExample) -> dict[str, Any]:
+    """Pass only permitted inputs to runners, never labels, pair IDs or categories."""
+    if method in BASELINES:
+        return {"available": True, "risk_score": BASELINES[method](example),
+                "metadata": {"result_origin": "control"}}
+    kwargs = dict(question=example.question, answer=example.answer,
+                  source_text=example.source_text, evidence_text=example.evidence_text)
+    if method == SEP and example.sampled_answers_text:
+        kwargs["sampled_answers_text"] = example.sampled_answers_text
+    return METHOD_RUNNERS[method](**kwargs)
+
+
+def _prediction_row(method: str, example: BenchmarkExample) -> dict[str, Any]:
+    row = {
+        "method": method, "example_id": example.example_id, "pair_id": example.pair_id,
+        "category": example.category, "label": example.label, "risk_score": None,
+        "prediction": None, "confidence": None, "backend": {},
+    }
     try:
-        return runner(
-            question=example.question,
-            answer=example.answer,
-            source_text=example.source_text,
-            evidence_text=example.evidence_text,
-        )
-    except Exception as exc:  # noqa: BLE001 - a single bad example must not abort the benchmark
-        return {"available": False, "error": f"{type(exc).__name__}: {exc}"}
+        result = _predict(method, example)
+        if not isinstance(result, dict) or result.get("error"):
+            raise ValueError(result.get("error") if isinstance(result, dict) else "missing result")
+        meta = result.get("metadata") or {}
+        row["backend"] = {key: meta.get(key, result.get(key)) for key in PROVENANCE_FIELDS
+                          if key in meta or key in result}
+        if "num_samples" in row["backend"]:
+            row["backend"].setdefault("sample_count", row["backend"]["num_samples"])
+        if result.get("confidence") is not None:
+            confidence = float(result["confidence"])
+            if not 0 <= confidence <= 1:
+                raise ValueError("non-finite or out-of-range confidence")
+            row["confidence"] = confidence
+        if result.get("available") is False:
+            return {**row, "status": "unavailable", "reason": result.get("summary") or "unavailable"}
+        score = float(result["risk_score"])
+        if not 0 <= score <= 100:
+            raise ValueError("non-finite or out-of-range risk score")
+        return {**row, "status": "ok", "risk_score": score, "prediction": int(score >= FIXED_THRESHOLD)}
+    except Exception as exc:  # Continue for diagnostic coverage. The CLI returns failure after reporting.
+        return {**row, "status": "error", "reason": f"{type(exc).__name__}: {exc}"}
 
 
-def evaluate_method(method_name: str, examples: list[BenchmarkExample]) -> dict[str, Any]:
-    """Score one detector method against a labeled example set."""
-    scores: list[float] = []
-    labels: list[int] = []
-    unavailable = 0
-    errors = 0
-
+def evaluate_method(method_name: str, examples: list[BenchmarkExample],
+                    predictions: TextIO | None = None) -> dict[str, Any]:
+    """Score all examples, keeping failed/unavailable rows out of metric denominators."""
+    scores, labels = [], []
+    backend_counts = defaultdict(Counter)
+    statuses, reasons = Counter(), Counter()
+    pairs = defaultdict(dict)
     for example in examples:
-        result = _run_method(method_name, example)
-        if result is None:
-            errors += 1
+        row = _prediction_row(method_name, example)
+        if predictions is not None:
+            predictions.write(json.dumps(row, ensure_ascii=False) + "\n")
+        statuses[row["status"]] += 1
+        for key, value in row["backend"].items():
+            backend_counts[key][str(value)] += 1
+        if row["status"] != "ok":
+            reasons[row["reason"]] += 1
             continue
-        if result.get("error"):
-            errors += 1
-            continue
-        if not result.get("available"):
-            unavailable += 1
-            continue
-        risk_score = result.get("risk_score")
-        if risk_score is None:
-            unavailable += 1
-            continue
-        scores.append(float(risk_score))
+        scores.append(row["risk_score"])
         labels.append(example.label)
+        pairs[example.pair_id][example.label] = row["risk_score"]
 
+    complete = [p for p in pairs.values() if 0 in p and 1 in p]
     summary: dict[str, Any] = {
         "method": method_name,
         "n_examples": len(examples),
         "n_evaluated": len(scores),
-        "n_unavailable": unavailable,
-        "n_errors": errors,
+        "n_unavailable": statuses["unavailable"],
+        "n_errors": statuses["error"],
+        "coverage": round(len(scores) / len(examples), 4) if examples else 0,
+        "evaluated_label_counts": dict(Counter(labels)),
+        "backend_counts": dict(backend_counts),
+        "failure_reasons": dict(reasons),
+        "n_complete_pairs": len(complete),
+        "both_correct_rate": round(
+            sum(p[0] < FIXED_THRESHOLD <= p[1] for p in complete) / len(complete), 4
+        ) if complete else None,
     }
-
-    if len(scores) == 0 or len(set(labels)) < 2:
-        summary["note"] = (
-            "Not enough available examples with both classes present to compute precision/recall/F1/AUROC."
-        )
+    if not labels:
+        summary["note"] = "No scored examples."
         return summary
 
-    fixed_metrics, fixed_confusion = metrics_at_threshold(scores, labels, FIXED_THRESHOLD)
-    best_threshold, best_metrics, best_confusion = sweep_best_threshold(scores, labels)
+    fixed, confusion = metrics_at_threshold(scores, labels, FIXED_THRESHOLD)
     auroc = compute_auroc(scores, labels)
     summary.update(
-        {
-            "threshold": FIXED_THRESHOLD,
-            "precision": round(fixed_metrics["precision"], 3),
-            "recall": round(fixed_metrics["recall"], 3),
-            "f1": round(fixed_metrics["f1"], 3),
-            "accuracy": round(fixed_metrics["accuracy"], 3),
-            "auroc": None if auroc is None else round(auroc, 3),
-            "confusion_matrix": fixed_confusion,
-            "best_f1_threshold": best_threshold,
-            "best_f1": round(best_metrics["f1"], 3),
-            "best_f1_precision": round(best_metrics["precision"], 3),
-            "best_f1_recall": round(best_metrics["recall"], 3),
-            "best_f1_confusion_matrix": best_confusion,
-        }
+        threshold=FIXED_THRESHOLD,
+        **{name: round(value, 4) for name, value in fixed.items()},
+        auroc=None if auroc is None else round(auroc, 4),
+        confusion_matrix=confusion,
     )
+    if auroc is not None:
+        best_threshold, best, _ = sweep_best_threshold(scores, labels)
+        summary.update(best_f1_threshold=best_threshold, best_f1=round(best["f1"], 4))
     return summary
 
 
-def _format_markdown(dataset_name: str, dataset_message: str, results: list[dict[str, Any]]) -> str:
+def _provenance(examples: list[BenchmarkExample], limit: int | None) -> dict[str, Any]:
+    digest = hashlib.sha256()
+    for example in examples:
+        digest.update((json.dumps(asdict(example), sort_keys=True) + "\n").encode("utf-8"))
+    packages = {}
+    for name in ("torch", "transformers", "sentence-transformers", "scikit-learn", "numpy"):
+        try:
+            packages[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            packages[name] = None
+    return {
+        "origin": examples[0].origin,
+        "source": HALUEVAL_QA_URL if examples[0].origin == "halueval_qa" else "benchmarks/fixtures.py",
+        "examples_sha256": digest.hexdigest(),
+        "requested_limit": limit,
+        "n_pairs": len({ex.pair_id for ex in examples}),
+        "n_questions": len({ex.question for ex in examples}),
+        "examples_with_extra_samples": sum(bool(ex.sampled_answers_text) for ex in examples),
+        "category_counts": dict(Counter(ex.category for ex in examples)),
+        "python": platform.python_version(),
+        "packages": packages,
+    }
+
+
+def _format_markdown(payload: dict[str, Any]) -> str:
+    info = payload["provenance"]
     lines = [
-        f"# Benchmark results: {dataset_name}",
-        "",
-        dataset_message,
-        "",
-        f"Precision/Recall/F1/Accuracy are reported at a fixed risk-score threshold of {FIXED_THRESHOLD:.0f} "
-        "(the app's own Medium/High boundary). AUROC is threshold-independent. The best-achievable F1 from a "
-        "full threshold sweep is also shown separately, since on small or imbalanced datasets it can reflect a "
-        "degenerate \"flag everything\" operating point rather than a genuinely useful one.",
-        "",
-        "| Method | Evaluated | Unavailable | Precision@50 | Recall@50 | F1@50 | Accuracy@50 | AUROC | TP/FP/FN/TN@50 | Best F1 (any threshold) |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---|---:|",
+        f"# Benchmark results: {payload['dataset']}", "", payload["dataset_message"], "",
+        f"{info['n_questions']} distinct questions. {info['examples_with_extra_samples']} answers "
+        "have additional synthetic samples for SEP. Other answers use its single-answer path.", "",
+        "A score of at least 50 flags an unsupported answer for this experiment. "
+        "This cutoff is independent of the dashboard risk bands. Metrics include scored answers only. "
+        "Both correct measures the fraction of fully scored pairs with both answers classified correctly.", "",
+        "The controls check class balance, punctuation, word count and lexical overlap. Word count uses "
+        "100 × words / (words + 5). Missing token overlap is the percentage of unique case-insensitive "
+        "answer tokens absent from the evidence. Strong style controls suggest dataset artifacts.", "",
+        "| Method | Scored | Unavailable | Errors | Precision | Recall | F1 | Accuracy | AUROC | Both correct | TP/FP/FN/TN |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
-    for row in results:
-        if "note" in row:
-            lines.append(
-                f"| {row['method']} | {row['n_evaluated']} | {row['n_unavailable']} | - | - | - | - | - | - | {row['note']} |"
-            )
-            continue
-        confusion = row["confusion_matrix"]
-        confusion_text = f"{confusion['tp']}/{confusion['fp']}/{confusion['fn']}/{confusion['tn']}"
-        auroc_text = "n/a" if row["auroc"] is None else f"{row['auroc']:.3f}"
-        lines.append(
-            f"| {row['method']} | {row['n_evaluated']} | {row['n_unavailable']} | "
-            f"{row['precision']:.3f} | {row['recall']:.3f} | {row['f1']:.3f} | {row['accuracy']:.3f} | {auroc_text} | "
-            f"{confusion_text} | {row['best_f1']:.3f} (t={row['best_f1_threshold']:.0f}) |"
-        )
+    for row in payload["baselines"] + payload["methods"]:
+        values = [row.get(k) for k in ("precision", "recall", "f1", "accuracy", "auroc", "both_correct_rate")]
+        metrics = " | ".join("n/a" if x is None else f"{x:.3f}" for x in values)
+        counts = row.get("confusion_matrix", {})
+        confusion = "/".join(str(counts[k]) for k in ("tp", "fp", "fn", "tn")) if counts else "n/a"
+        lines.append(f"| {row['method']} | {row['n_evaluated']}/{row['n_examples']} | "
+                     f"{row['n_unavailable']} | {row['n_errors']} | {metrics} | {confusion} |")
+    lines.extend(["", "## Runtime details", ""])
+    for row in payload["methods"]:
+        backends = row["backend_counts"]
+        details = [f"{value} ({count})" for key in ("result_origin", "retrieval_backend", "similarity_backend", "nli_backend")
+                   for value, count in backends.get(key, {}).items()]
+        lines.append(f"- {row['method']} used {', '.join(details) or 'an unreported backend'}.")
+    lines.extend(["", f"Input SHA-256 {info['examples_sha256']}", "",
+                  "The companion JSON records package versions, backend counts, failures and "
+                  "exploratory best F1 on this same sample at 5-point intervals. "
+                  "A threshold selected this way needs independent validation."])
     return "\n".join(lines) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Evaluate detector methods against a labeled dataset.")
-    parser.add_argument(
-        "--dataset",
-        choices=["synthetic", "halueval_qa"],
-        default="synthetic",
-        help="Which labeled dataset to evaluate against (default: synthetic).",
-    )
-    parser.add_argument(
-        "--methods",
-        default="all",
-        help="Comma-separated detector method names to evaluate, or 'all' (default).",
-    )
-    parser.add_argument(
-        "--limit",
-        type=int,
-        default=None,
-        help="Maximum number of source rows to load from the dataset (HaluEval: raw QA rows before "
-        "expansion into faithful/hallucinated pairs; synthetic: total labeled examples).",
-    )
-    parser.add_argument(
-        "--output",
-        default=None,
-        help="Path to write the JSON results to (a sibling .md file is also written). "
-        "Defaults to benchmarks/results/<dataset>_results.json.",
-    )
+    parser = argparse.ArgumentParser(description="Evaluate detectors against paired, labeled answers.")
+    parser.add_argument("--dataset", choices=["synthetic", "halueval_qa"], default="synthetic")
+    parser.add_argument("--offset", type=int, default=0, help="Number of HaluEval pairs to skip.")
+    parser.add_argument("--methods", default="all", help="Comma-separated method names or all.")
+    parser.add_argument("--limit", type=int,
+                        help="First N HaluEval QA rows or N synthetic answers rounded down to whole pairs.")
+    parser.add_argument("--output", type=Path, help="Summary JSON path. Also writes a sibling .md file.")
+    parser.add_argument("--predictions", type=Path, help="Optional separate JSONL path for all predictions.")
     args = parser.parse_args(argv)
+    names = (ALL_METHODS if args.methods.strip().lower() == "all" else
+             list(dict.fromkeys(x.strip() for x in args.methods.split(",") if x.strip())))
+    unknown = [name for name in names if name not in METHOD_RUNNERS]
+    if unknown or not names:
+        print(f"Unknown method(s): {unknown}. Available methods: {ALL_METHODS}", file=sys.stderr)
+        return 2
+    output = args.output or RESULTS_DIR / f"{args.dataset}_results.json"
+    markdown = output.with_suffix(".md")
+    if output.suffix.lower() != ".json" or (args.predictions and args.predictions.suffix.lower() != ".jsonl"):
+        print("Use .json for --output and .jsonl for --predictions.", file=sys.stderr)
+        return 2
+    if args.predictions and args.predictions.resolve() == HALUEVAL_QA_CACHE.resolve():
+        print("The predictions file would overwrite the HaluEval QA cache.", file=sys.stderr)
+        return 2
 
-    if args.methods.strip().lower() == "all":
-        method_names = ALL_METHODS
-    else:
-        method_names = [name.strip() for name in args.methods.split(",") if name.strip()]
-        unknown = [name for name in method_names if name not in METHOD_RUNNERS]
-        if unknown:
-            print(f"Unknown method name(s): {unknown}. Available methods: {ALL_METHODS}", file=sys.stderr)
-            return 2
-
-    examples, dataset_message = load_dataset(args.dataset, args.limit)
-    print(dataset_message)
+    if args.offset < 0 or (args.offset and args.dataset != "halueval_qa"):
+        print("Use a non-negative offset with HaluEval QA.", file=sys.stderr)
+        return 2
+    examples, message = load_dataset(args.dataset, args.limit, args.offset) if args.offset else load_dataset(args.dataset, args.limit)
     if not examples:
-        print("No examples available to benchmark.", file=sys.stderr)
+        print(f"{message} No examples available to benchmark.", file=sys.stderr)
         return 1
-
-    label_counts = {0: sum(1 for e in examples if e.label == 0), 1: sum(1 for e in examples if e.label == 1)}
-    print(f"Dataset size: {len(examples)} examples (faithful={label_counts[0]}, hallucinated={label_counts[1]})")
-
-    results = []
-    for method_name in method_names:
-        start = time.perf_counter()
-        result = evaluate_method(method_name, examples)
-        elapsed = time.perf_counter() - start
-        result["runtime_seconds"] = round(elapsed, 2)
-        results.append(result)
-        if "note" in result:
-            print(f"  {method_name}: {result['note']} (evaluated {result['n_evaluated']}/{result['n_examples']})")
-        else:
-            print(
-                f"  {method_name}: precision={result['precision']:.3f} recall={result['recall']:.3f} "
-                f"f1={result['f1']:.3f} accuracy={result['accuracy']:.3f} auroc={result['auroc']} "
-                f"(evaluated {result['n_evaluated']}/{result['n_examples']}, {elapsed:.1f}s)"
-            )
-
-    output_path = Path(args.output) if args.output else RESULTS_DIR / f"{args.dataset}_results.json"
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    print(message)
     payload = {
         "dataset": args.dataset,
-        "dataset_message": dataset_message,
+        "dataset_message": message,
         "n_examples": len(examples),
-        "label_counts": label_counts,
-        "methods": results,
+        "label_counts": dict(Counter(ex.label for ex in examples)),
+        "provenance": {**_provenance(examples, args.limit), "offset_pairs": args.offset},
+        "threshold": FIXED_THRESHOLD,
+        "baselines": [],
+        "methods": [],
     }
-    output_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    predictions = None
+    if args.predictions:
+        args.predictions.parent.mkdir(parents=True, exist_ok=True)
+        predictions = args.predictions.open("w", encoding="utf-8", newline="\n")
+    try:
+        for method in [*BASELINES, *names]:
+            start = time.perf_counter()
+            result = evaluate_method(method, examples, predictions)
+            result["runtime_seconds"] = round(time.perf_counter() - start, 3)
+            payload["baselines" if method in BASELINES else "methods"].append(result)
+            print(f"{method}: F1={result.get('f1')}, AUROC={result.get('auroc')}, "
+                  f"scored={result['n_evaluated']}/{len(examples)}, errors={result['n_errors']}, "
+                  f"unavailable={result['n_unavailable']}", flush=True)
+    finally:
+        if predictions is not None:
+            predictions.close()
 
-    markdown_path = output_path.with_suffix(".md")
-    markdown_path.write_text(_format_markdown(args.dataset, dataset_message, results), encoding="utf-8")
-
-    print(f"\nWrote {output_path} and {markdown_path}")
-    return 0
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    markdown.write_text(_format_markdown(payload), encoding="utf-8")
+    print(f"Wrote {output} and {markdown}")
+    return int(any(row["n_errors"] or not row["n_evaluated"] for row in payload["methods"]))
 
 
 if __name__ == "__main__":

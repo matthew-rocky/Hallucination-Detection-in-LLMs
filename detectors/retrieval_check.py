@@ -3,11 +3,23 @@
 import time
 from typing import Any
 
-from detectors.base import make_result, make_unavailable
+from detectors.base import make_result, make_unavailable, prob_to_risk, risk_to_prob
 from retrieval.chunking import SourceDoc, ingest_docs
 from retrieval.indexing import VectorIndex
 from retrieval.search import ground_answer
+from utils.scoring_utils import apply_claim_coverage
 from utils.text_utils import safe_text
+
+
+def selected_hit(step: dict[str, Any]) -> dict[str, Any]:
+    """Return the verdict's evidence, which can differ from the nearest hit."""
+    if step.get("selected_hit"):
+        return step["selected_hit"]
+    hits = step.get("retrieved_hits") or []
+    return next(
+        (hit for hit in hits if hit.get("grounding_status") == step.get("selected_status")),
+        hits[0] if hits else {},
+    )
 
 
 def _trace_from_steps(intermediate_steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -15,13 +27,14 @@ def _trace_from_steps(intermediate_steps: list[dict[str, Any]]) -> list[dict[str
     for step in intermediate_steps:
         hits = step.get("retrieved_hits", [])
         selected_status = step.get("selected_status", "")
+        selected = selected_hit(step)
         traces.append(
             {
                 "claim": step.get("claim", ""),
-                "selected_best_chunk_id": hits[0].get("chunk_id", "") if hits else "",
+                "selected_best_chunk_id": selected.get("chunk_id", ""),
                 "selected_best_status": selected_status,
-                "selected_best_source_label": hits[0].get("source_label", "") if hits else "",
-                "selected_best_page_title": hits[0].get("title", "") if hits else "",
+                "selected_best_source_label": selected.get("source_label", ""),
+                "selected_best_page_title": selected.get("title", ""),
                 "live_web_status": "not_requested",
                 "retrieved_chunks": [
                     {
@@ -41,19 +54,10 @@ def _trace_from_steps(intermediate_steps: list[dict[str, Any]]) -> list[dict[str
 
 
 def _build_summary(counts: dict[str, int], document_count: int, backend_name: str) -> str:
-    if counts["contradicted"]:
-        return (
-            f"Indexed {document_count} document(s) and grounded answer claims with {backend_name} embeddings, "
-            f"finding {counts['supported']} supported, {counts['contradicted']} contradicted, and "
-            f"{counts['insufficient evidence']} insufficient-evidence claim(s)."
-        )
-    if counts["insufficient evidence"]:
-        return (
-            f"Indexed {document_count} document(s) and found partial support, but "
-            f"{counts['insufficient evidence']} claim(s) still lacked enough evidence."
-        )
     return (
-        f"Indexed {document_count} document(s) and found direct support for the extracted claims using {backend_name} retrieval."
+        f"Indexed {document_count} document(s) with {backend_name} retrieval. "
+        f"{counts['supported']} supported, {counts.get('weakly_supported', 0)} partially supported, "
+        f"{counts['contradicted']} contradicted and {counts['insufficient evidence']} unresolved claim(s)."
     )
 
 
@@ -135,7 +139,10 @@ def run_retrieval_check(
         top_k=top_k,
     )
     latency_ms = (time.perf_counter() - start_time) * 1000.0
-    score = grounded["score"]
+    risk_score, summary, coverage = apply_claim_coverage(
+        answer, grounded["claim_results"], prob_to_risk(grounded["score"]),
+        _build_summary(grounded["counts"], len(documents), grounded["retrieval_backend"]),
+    )
     confidence = 0.35 + (min(len(grounded["citations"]), 5) * 0.1)
     confidence = min(0.95, confidence)
 
@@ -151,9 +158,9 @@ def run_retrieval_check(
     return make_result(
         method_name=method_name,
         family=family,
-        score=score,
+        score=risk_to_prob(risk_score),
         confidence=confidence,
-        summary=_build_summary(grounded["counts"], len(documents), grounded["retrieval_backend"]),
+        summary=summary,
         explanation=explanation,
         evidence_used=(
             f"{len(documents)} locally indexed document(s) chunked and embedded with the {grounded['retrieval_backend']} backend."
@@ -166,6 +173,7 @@ def run_retrieval_check(
         impl_status=impl_status,
         latency_ms=latency_ms,
         metadata={
+            "claim_coverage": coverage,
             "retrieval_backend": grounded["retrieval_backend"],
             "index_backend": grounded["index_backend"],
             "document_count": len(documents),

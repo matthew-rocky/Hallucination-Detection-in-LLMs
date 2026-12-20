@@ -43,7 +43,10 @@ from .baseline import (
     train_probe_jsonl,
 )
 from .fallback import _sample_fallback
-from .features import _clip_probability, _offline_error, _sample_metrics, _split_sample_blocks, _text_base_score, _text_features
+from .features import (
+    _clip_probability, _offline_error, _sample_metrics, _scope_guard,
+    _split_sample_blocks, _text_base_score, _text_features, public_model_name,
+)
 from .sep import _sep_explanation_text, _sep_score, _sep_score_bundle
 
 
@@ -148,7 +151,8 @@ def get_signal_status(config: SignalConfig | None = None) -> dict[str, Any]:
     resolved_config = config or SignalConfig()
     backend = _init_hf(resolved_config.model_name, resolved_config.local_files_only)
     return {
-        "python_executable": backend.python_executable,
+        # The legacy status panel uses this key. Never disclose the installation path.
+        "python_executable": f"{sys.version_info.major}.{sys.version_info.minor}",
         "torch_installed": backend.torch_installed,
         "torch_version": backend.torch_version,
         "transformers_installed": backend.has_transformers,
@@ -157,8 +161,9 @@ def get_signal_status(config: SignalConfig | None = None) -> dict[str, Any]:
         "backend_available": backend.backend_available,
         "backend_status": backend.backend_status,
         "backend_status_label": backend.backend_status_label,
-        "backend_error": backend.backend_error,
-        "backend_model_name": backend.model_name,
+        "backend_error": _offline_error(backend.backend_error) if backend.backend_error else None,
+        "backend_model_name": public_model_name(backend.model_name),
+        "model_revision": getattr(getattr(backend.model, "config", None), "_commit_hash", None),
         "local_files_only": backend.local_files_only,
     }
 
@@ -181,11 +186,17 @@ def _claim_rows(
     claims: list[str],
     config: SignalConfig,
     mode: str,
+    answer: str,
+    answer_score: float,
 ) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
     for claim in claims[:8]:
-        features = _extract_features(question=question, answer=claim, config=config)["features"]
-        if mode == "uncertainty_baseline":
+        # A single unchanged claim is the answer itself. Reuse its score and any
+        # fact-bank or sample adjustments, avoiding an extra forward pass.
+        if claim.strip() == answer:
+            claim_score = answer_score
+        elif mode == "uncertainty_baseline":
+            features = _extract_features(question=question, answer=claim, config=config)["features"]
             backend_claim_score, _ = _baseline_score(features)
             claim_text_features = _text_features(question, claim)
             text_claim_score, _, claim_diagnostics = _text_base_score(claim_text_features, return_diagnostics=True)
@@ -193,10 +204,11 @@ def _claim_rows(
             if claim_diagnostics["profile"]["contradiction_risk"] >= 0.40:
                 claim_score = max(claim_score, 0.70)
         else:
+            features = _extract_features(question=question, answer=claim, config=config)["features"]
             claim_score, _, _ = _sep_score(feature_dicts=[features], probe_bundle=None)
-        if claim_score >= 0.67:
+        if claim_score > 0.66:
             status = "high_risk"
-        elif claim_score >= 0.34:
+        elif claim_score > 0.33:
             status = "mixed"
         else:
             status = "low_risk"
@@ -207,7 +219,7 @@ def _claim_rows(
                 "score": round(claim_score * 100.0, 1),
                 "best_match": "Model-internal analysis only; no external evidence is used.",
                 "reason": (
-                    f"Teacher-forced {mode} score from the local Hugging Face model was {claim_score:.2f}."
+                    f"Local proxy model and {mode} checks gave a risk score of {claim_score:.2f}."
                 ),
             }
         )
@@ -264,7 +276,7 @@ def run_signal_detector(
     """Run the local Hugging Face internal-signal detector."""
     start_time = time.perf_counter()
     resolved_config = config or SignalConfig()
-    backend_status = get_signal_status(resolved_config)
+    model_label = public_model_name(resolved_config.model_name)
     cleaned_answer = safe_text(answer)
     if not cleaned_answer:
         return make_unavailable(
@@ -275,14 +287,15 @@ def run_signal_detector(
             evidence_used="No answer text was provided.",
             limitations="Internal-signal methods need answer text so a local language model can score it.",
             impl_status="unavailable",
-            metadata={"mode": mode, "model_name": resolved_config.model_name},
+            metadata={"mode": mode, "model_name": model_label},
         )
 
+    backend_status = get_signal_status(resolved_config)
     # Text fallback.
     if not backend_status["backend_available"]:
         backend_error = RuntimeError(
             _offline_error(
-                backend_status.get("backend_error") or f"HF backend is unavailable for {resolved_config.model_name}."
+                backend_status.get("backend_error") or f"HF backend is unavailable for {model_label}."
             )
         )
         fallback_result = _sample_fallback(
@@ -312,7 +325,7 @@ def run_signal_detector(
             impl_status="unavailable",
             metadata={
                 "mode": mode,
-                "model_name": resolved_config.model_name,
+                "model_name": model_label,
                 "local_files_only": resolved_config.local_files_only,
                 **backend_status,
                 "backend_error": _offline_error(backend_status.get("backend_error")),
@@ -326,7 +339,8 @@ def run_signal_detector(
             answer=cleaned_answer,
             config=resolved_config,
         )
-        sample_answers = [cleaned_answer] + _split_sample_blocks(sampled_answers_text)
+        alternatives = _split_sample_blocks(sampled_answers_text) if mode == "sep_lite" else []
+        sample_answers = [cleaned_answer] + alternatives
         sample_records = [primary_record]
         for sample in sample_answers[1:4]:
             sample_records.append(
@@ -355,7 +369,7 @@ def run_signal_detector(
             method_name=method_name,
             family=family,
             summary="The local Hugging Face backend could not be loaded for internal-signal scoring.",
-            explanation=f"Model loading or feature extraction failed: {exc}",
+            explanation=_offline_error(exc),
             evidence_used="No external evidence is used by this family.",
             limitations=(
                 "This detector needs a locally available causal language model from Hugging Face. "
@@ -364,7 +378,7 @@ def run_signal_detector(
             impl_status="unavailable",
             metadata={
                 "mode": mode,
-                "model_name": resolved_config.model_name,
+                "model_name": model_label,
                 "local_files_only": resolved_config.local_files_only,
                 **backend_status,
             },
@@ -399,7 +413,7 @@ def run_signal_detector(
                 "signal": "Text-structure baseline cross-check",
                 "value": round(baseline_text_score, 4),
                 "risk": round(baseline_text_score * 100.0, 1),
-                "explanation": "Teacher-forced uncertainty was calibrated against contradiction, numeric/date/entity inconsistency, and temporal-alignment text signals.",
+                "explanation": "Teacher-forced uncertainty was combined with contradiction, numeric/date/entity inconsistency, and temporal-alignment text signals.",
             }
         ] + text_signals
         impl_status = "implemented"
@@ -408,7 +422,7 @@ def run_signal_detector(
         result_origin_label = "Full backend scoring"
         explanation = (
             "Implemented uncertainty baseline using teacher-forced token probabilities from a local Hugging Face causal language model, "
-            "then calibrated that uncertainty with deterministic text-structure checks for contradiction, numeric/date/entity inconsistency, and temporal alignment."
+            "then combined that signal with deterministic text-structure checks for contradiction, numeric/date/entity inconsistency, and temporal alignment."
         )
     else:
         probe_bundle = _load_probe_bundle(resolved_config.probe_path)
@@ -503,39 +517,65 @@ def run_signal_detector(
             probe_loaded=probe_loaded,
         )
 
+    fact_features = text_features if mode == "uncertainty_baseline" else sep_text_features
+    incomplete_fact = _scope_guard(question, fact_features)
+    coverage = primary_record.get("token_coverage", {})
+    if incomplete_fact:
+        score = max(score, 0.50)
+        explanation = (
+            "The local fact bank could not check this entire answer. "
+            "Additional or ambiguous claims require evidence."
+        )
+    if mode == "sep_lite" and not alternatives:
+        explanation += " No sampled alternatives were supplied. Agreement was not measured."
+    if coverage.get("answer_tokens_truncated") or coverage.get("prompt_tokens_truncated"):
+        score = max(score, 0.50)
+        explanation += (
+            f" The model omitted {coverage['prompt_tokens_truncated']} prompt tokens and "
+            f"{coverage['answer_tokens_truncated']} answer tokens. Review the full text."
+        )
     confidence = _clip_probability(0.45 + min(primary_features["num_answer_tokens"], 80.0) / 200.0)
     claims = extract_claims(cleaned_answer)
     claim_findings = _claim_rows(
         question=question,
         claims=claims,
+        answer=cleaned_answer,
+        answer_score=score,
         config=resolved_config,
         mode=mode,
     )
     latency_ms = (time.perf_counter() - start_time) * 1000.0
 
-    if result_origin == "sep_lite_probe_path":
-        summary = (
-            f"{method_name} used the SEP-lite probe path with {resolved_config.model_name} and scored the answer at {score:.2f} "
-            f"hallucination risk over {int(primary_features['num_answer_tokens'])} answer tokens."
-        )
-    else:
-        summary = (
-            f"{method_name} used full backend scoring with {resolved_config.model_name} and estimated {score:.2f} hallucination risk "
-            f"over {int(primary_features['num_answer_tokens'])} answer tokens."
+    source = "SEP-lite probe" if probe_loaded else "proxy language model"
+    summary = (
+        f"{method_name} used the {source} ({model_label}) on "
+        f"{int(primary_features['num_answer_tokens'])} answer tokens. Risk score {score:.2f}."
+    )
+    if mode == "sep_lite":
+        summary += (
+            f" Compared {len(alternatives)} user-supplied alternatives."
+            if alternatives else " Single-answer mode. Sample agreement is unavailable."
         )
     limitations = (
-        "The baseline uses teacher-forced uncertainty from one local causal LM and the SEP-inspired path uses hidden-state heuristics plus an optional simple probe. "
-        "Neither mode is a full reproduction of large-scale research setups, and SEP-inspired mode is explicitly SEP-lite."
+        "The local model estimates how surprising the supplied text is. The original generator’s "
+        "uncertainty is unknown. A low score does not establish truth. "
+        "Only a few short questions have a curated fact check."
     )
+    if mode == "sep_lite":
+        limitations += (
+            " SEP-lite uses proxy hidden states and an optional probe. "
+            "Text comparisons use all supplied alternatives. Model features use up to three."
+        )
     intermediate_steps = [
         {
             "stage": "feature_extraction",
             "mode": mode,
-            "model_name": resolved_config.model_name,
+            "model_name": model_label,
             "selected_layers": primary_features["selected_layers"],
             "num_tokens": int(primary_features["num_answer_tokens"]),
             "features": {key: round(float(value), 6) if isinstance(value, (float, int)) else value for key, value in primary_features.items()},
             "sample_count": len(sample_records),
+            "token_coverage": coverage,
         },
         {
             "stage": "sub_signal_scoring",
@@ -561,12 +601,12 @@ def run_signal_detector(
         latency_ms=latency_ms,
         metadata={
             "mode": mode,
-            "hf_model_name": resolved_config.model_name,
-            "backend_model_name": resolved_config.model_name,
+            "hf_model_name": model_label,
+            "model_revision": backend_status.get("model_revision"),
+            "backend_model_name": model_label,
             "backend_available": backend_status["backend_available"],
             "backend_status": backend_status["backend_status"],
             "backend_status_label": backend_status["backend_status_label"],
-            "python_executable": backend_status["python_executable"],
             "torch_version": backend_status["torch_version"],
             "transformers_version": backend_status["transformers_version"],
             "device": backend_status["device"],
@@ -575,7 +615,16 @@ def run_signal_detector(
             "result_origin_label": result_origin_label,
             "selected_layers": primary_features["selected_layers"],
             "probe_loaded": probe_loaded,
-            "num_samples": len(sample_records),
+            "num_samples": len(sample_answers),
+            "alternative_count": len(alternatives),
+            "model_alternative_count": len(sample_records) - 1,
+            "sample_agreement_available": bool(alternatives),
+            "model_role": "local_proxy",
+            "token_coverage": coverage,
+            "alternative_token_coverage": [r.get("token_coverage", {}) for r in sample_records[1:]],
+            "simple_fact_sanity": fact_features.get("simple_fact_sanity"),
+            "incomplete_fact_coverage": incomplete_fact,
+            "claim_limit_reached": len(claims) > 8,
             "feature_export_supported": True,
             "probe_training_supported": True,
             "baseline_backend_score": round(backend_score, 6) if mode == "uncertainty_baseline" else None,
@@ -584,5 +633,5 @@ def run_signal_detector(
         },
         mode_used=mode,
         sub_signals=sub_signals,
-        sampled_answers=sample_answers[: len(sample_records)],
+        sampled_answers=sample_answers if alternatives else [],
     )

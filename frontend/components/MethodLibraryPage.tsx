@@ -24,15 +24,15 @@ export function MethodLibraryPage({ state }: { state: DashboardState }) {
         <h1 className="text-2xl font-semibold text-white">Method Library</h1>
         <p className="mt-1 text-sm text-slate-400">{state.backendOnline ? "Loaded from FastAPI metadata." : "Backend offline: showing local fallback metadata until FastAPI is started."}</p>
         <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
-          <select value={family} onChange={(e) => setFamily(e.target.value)} className="rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm outline-none">
+          <select aria-label="Filter by detector family" value={family} onChange={(e) => setFamily(e.target.value)} className="rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm outline-none">
             <option value="all">All families</option>
             {families.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
-          <select value={implementation} onChange={(e) => setImplementation(e.target.value)} className="rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm outline-none">
+          <select aria-label="Filter by implementation" value={implementation} onChange={(e) => setImplementation(e.target.value)} className="rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm outline-none">
             <option value="all">All implementation states</option>
             {implementations.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
-          <select value={requiredInput} onChange={(e) => setRequiredInput(e.target.value)} className="rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm outline-none">
+          <select aria-label="Filter by required input" value={requiredInput} onChange={(e) => setRequiredInput(e.target.value)} className="rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm outline-none">
             <option value="all">All required inputs</option>
             {requiredInputs.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>

@@ -1,8 +1,9 @@
 """Canonical entry point for the RAG-style grounded checker."""
 
 from detectors.base import probability_to_label, risk_to_prob
-from detectors.retrieval_check import run_retrieval_check
-from utils.scoring_utils import score_with_conflicts
+from detectors.calibration import apply_calibration
+from detectors.retrieval_check import run_retrieval_check, selected_hit
+from utils.scoring_utils import apply_claim_coverage, score_with_conflicts
 from utils.text_utils import safe_text, truncate_text
 
 
@@ -14,10 +15,13 @@ SUPPORTED_STATUSES = {"supported", "abstractly_supported", "weakly_supported"}
 def _classify_rag_claim(step: dict, finding: dict) -> dict:
     status = safe_text(finding.get("status")).lower()
     hits = step.get("retrieved_hits") or []
-    best_hit = hits[0] if hits else {}
-    best_text = safe_text(best_hit.get("text")) or safe_text(finding.get("best_match")) or "No retrieved evidence."
+    best_hit = selected_hit(step)
+    best_text = safe_text(finding.get("best_match")) or safe_text(best_hit.get("text")) or "No retrieved evidence."
     best_chunk_id = safe_text(best_hit.get("chunk_id"))
-    retrieval_strength = float(best_hit.get("score", 0.0) or 0.0)
+    # Diagnose retrieval from the highest-ranked candidate of the same
+    # verdict. Cite the actual selected evidence, including combined snippets.
+    ranked_hit = next((hit for hit in hits if hit.get("grounding_status") == status), hits[0] if hits else {})
+    retrieval_strength = float(ranked_hit.get("score", 0.0) or 0.0)
     contradiction_cues = best_hit.get("contradiction_cues") or []
     chunk_label = f"retrieved chunk {best_chunk_id}" if best_chunk_id else "the top retrieved evidence"
     formatted_best_match = (f"[{best_chunk_id}] " if best_chunk_id else "") + truncate_text(best_text, 320)
@@ -28,7 +32,7 @@ def _classify_rag_claim(step: dict, finding: dict) -> dict:
             "status": "contradicted",
             "score": 97.0,
             "best_match": formatted_best_match,
-            "reason": f"{chunk_label} contradicted this claim after retrieval: {cue_text}.",
+            "reason": f"{chunk_label} contradicted the claim due to {cue_text}.",
             "retrieval_diagnosis": "contradicted_by_retrieved_evidence",
             "retrieval_strength": round(retrieval_strength, 4),
         }
@@ -39,7 +43,7 @@ def _classify_rag_claim(step: dict, finding: dict) -> dict:
                 "status": "weakly supported",
                 "score": 30.0,
                 "best_match": formatted_best_match,
-                "reason": f"{chunk_label} was retrieved and stayed relevant, but the grounding remained partial rather than decisive.",
+                "reason": f"{chunk_label} only partially supports the claim.",
                 "retrieval_diagnosis": "partially_supported_after_retrieval",
                 "retrieval_strength": round(retrieval_strength, 4),
             }
@@ -57,7 +61,7 @@ def _classify_rag_claim(step: dict, finding: dict) -> dict:
             "status": "unsupported",
             "score": 58.0,
             "best_match": formatted_best_match,
-            "reason": "Retrieval did not surface strong enough evidence for this claim, so the method treats it as weakly grounded due to retrieval failure rather than decisive contradiction.",
+            "reason": "Retrieval found too little evidence to verify this claim.",
             "retrieval_diagnosis": "retrieval_failure_or_weak_evidence",
             "retrieval_strength": round(retrieval_strength, 4),
         }
@@ -73,18 +77,12 @@ def _classify_rag_claim(step: dict, finding: dict) -> dict:
 
 
 def _build_rag_summary(total_claims: int, counts: dict[str, int]) -> str:
-    if counts["contradicted"]:
-        return (
-            f"RAG-style verification retrieved evidence first, then checked {total_claims} answer claim(s): "
-            f"{counts['supported']} grounded, {counts['contradicted']} contradicted, "
-            f"{counts['unsupported']} unsupported, and {counts['retrieval_failure']} retrieval-limited."
-        )
-    if counts["unsupported"] or counts["retrieval_failure"]:
-        return (
-            f"RAG-style verification retrieved supporting passages for the answer, but some claims remained ungrounded "
-            f"({counts['unsupported']} unsupported after retrieval, {counts['retrieval_failure']} retrieval-limited)."
-        )
-    return f"RAG-style verification retrieved evidence and grounded the extracted claims with no contradictions detected."
+    return (
+        f"RAG-style verification checked {total_claims} answer claim(s). "
+        f"{counts['supported']} grounded, {counts['weakly_supported']} partially supported, "
+        f"{counts['contradicted']} contradicted, {counts['unsupported']} unsupported "
+        f"and {counts['retrieval_failure']} limited by retrieval."
+    )
 
 
 def _rag_explanation(total_claims: int, counts: dict[str, int], backend: str) -> str:
@@ -124,12 +122,14 @@ def run_rag(
     rag_claim_findings = []
     counts = {
         "supported": 0,
+        "weakly_supported": 0,
         "contradicted": 0,
         "unsupported": 0,
         "retrieval_failure": 0,
     }
 
-    for finding, step in zip(original_findings, original_steps):
+    for index, finding in enumerate(original_findings):
+        step = original_steps[index] if index < len(original_steps) else {}
         rag_finding = {
             "claim": finding.get("claim", ""),
             **_classify_rag_claim(step, finding),
@@ -137,7 +137,9 @@ def run_rag(
         diagnosis = rag_finding["retrieval_diagnosis"]
         if rag_finding["status"] == "contradicted":
             counts["contradicted"] += 1
-        elif rag_finding["status"] in {"supported", "weakly supported"}:
+        elif rag_finding["status"] == "weakly supported":
+            counts["weakly_supported"] += 1
+        elif rag_finding["status"] == "supported":
             counts["supported"] += 1
         elif diagnosis == "retrieval_failure_or_weak_evidence":
             counts["retrieval_failure"] += 1
@@ -150,7 +152,9 @@ def run_rag(
         [item["status"] for item in rag_claim_findings],
     )
     result["claim_findings"] = rag_claim_findings
-    result["summary"] = _build_rag_summary(len(rag_claim_findings), counts)
+    risk_score, result["summary"], coverage = apply_claim_coverage(
+        answer, rag_claim_findings, risk_score, _build_rag_summary(len(rag_claim_findings), counts)
+    )
     result["explanation"] = _rag_explanation(
         len(rag_claim_findings),
         counts,
@@ -162,8 +166,10 @@ def run_rag(
     result["risk_label"] = result["label"]
     result["metadata"] = {
         **(result.get("metadata") or {}),
+        "claim_coverage": coverage,
         "rag_style_claim_verification": True,
         "supported_claim_count": counts["supported"],
+        "weakly_supported_claim_count": counts["weakly_supported"],
         "contradicted_claim_count": counts["contradicted"],
         "unsupported_claim_count": counts["unsupported"],
         "retrieval_failure_claim_count": counts["retrieval_failure"],
@@ -174,6 +180,7 @@ def run_rag(
             "stage": "rag_claim_aggregation",
             "output": {
                 "supported_claim_count": counts["supported"],
+                "weakly_supported_claim_count": counts["weakly_supported"],
                 "contradicted_claim_count": counts["contradicted"],
                 "unsupported_claim_count": counts["unsupported"],
                 "retrieval_failure_claim_count": counts["retrieval_failure"],
@@ -181,6 +188,6 @@ def run_rag(
             },
         }
     ]
-    return result
+    return apply_calibration(result)
 
 

@@ -168,6 +168,9 @@ SUBJECT_STARTERS = {
     "that",
     "these",
     "those",
+    "some",
+    "many",
+    "most",
     "it",
     "they",
     "he",
@@ -317,7 +320,7 @@ def _split_long_sentence(sentence: str) -> List[str]:
         normalized_fragment = _normalize_fragment(fragment, subject_prefix)
         if not normalized_fragment:
             continue
-        if len(tokenize(normalized_fragment, remove_stopwords=False)) < 3:
+        if not tokenize(normalized_fragment, remove_stopwords=False):
             continue
         normalized_key = normalize_text(normalized_fragment)
         if normalized_key in seen:
@@ -355,7 +358,9 @@ def match_claim(claim: str | None, question: str | None = "") -> str:
     if not cleaned_claim:
         return ""
 
-    if len(tokenize(cleaned_claim, remove_stopwords=False)) >= 3:
+    words = tokenize(cleaned_claim, remove_stopwords=False)
+    # Short assertions such as “It approved.” already have a predicate.
+    if len(words) >= 3 or (len(words) == 2 and _is_predicate_like(words[1])):
         return cleaned_claim
 
     cleaned_question = safe_text(question).rstrip(" ?")
@@ -378,7 +383,9 @@ def extract_claims(text: str | None, max_claims: int | None = 12) -> List[str]:
     claims: List[str] = []
     for sentence in sentences:
         for claim in _split_long_sentence(sentence):
-            if len(tokenize(claim, remove_stopwords=False)) >= 3:
+            # Preserve short statements alongside longer ones. Their truth
+            # cannot be inferred from the length of the surrounding answer.
+            if tokenize(claim, remove_stopwords=False):
                 claims.append(claim)
 
     if not claims and has_text(text):
@@ -422,7 +429,6 @@ def chunk_text(
 
     chunks = []
     start_index = 0
-    step = max(1, max_sentences - overlap)
     while start_index < len(sentences):
         current_chunk = []
         current_length = 0
@@ -440,7 +446,9 @@ def chunk_text(
             current_chunk = [sentences[start_index]]
 
         chunks.append(" ".join(current_chunk))
-        start_index += step
+        # A character limit may close a chunk before max_sentences. Advance
+        # only over text actually emitted, preserving the requested overlap.
+        start_index += max(1, len(current_chunk) - max(0, overlap))
 
     deduplicated = []
     seen = set()

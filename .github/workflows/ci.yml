@@ -4,8 +4,28 @@ on:
     branches: ["**"]
   pull_request:
 jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
   test:
     runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      HD_NLI_MODE: "off"
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -21,3 +41,7 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Run benchmark harness (synthetic dataset, small limit)
         run: python -m benchmarks.run_benchmark --dataset synthetic --limit 20
+      - name: Check pinned entailment model with a real premise and two hypotheses
+        run: python -m benchmarks.check_nli
+        env:
+          HD_NLI_MODE: required

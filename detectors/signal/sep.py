@@ -963,7 +963,8 @@ def _sep_score_bundle(
         proxy_score = max(proxy_score, risk_floor)
 
         if (
-            contra_pressure <= 0.05
+            risk_floor == 0.0
+            and contra_pressure <= 0.05
             and sep_bundle["temporal_consistency_score"] >= 0.88
             and sep_bundle["numeric_consistency_score"] >= 0.82
             and sep_bundle["entity_consistency_score"] >= 0.82
@@ -1089,7 +1090,7 @@ def _sep_explanation_text(
     )
     if backend_features is not None:
         reason_fragments = _sep_backend_reasons(backend_features) + reason_fragments
-    level = "high" if score >= 0.67 else "medium" if score >= 0.34 else "low"
+    level = "high" if score > 0.66 else "medium" if score > 0.33 else "low"
     explanation = f"{prefix} The final SEP-style risk is {level} because {_join_reasons(reason_fragments)}."
     if fallback:
         explanation += " This fallback still estimates internal suspiciousness rather than proving factual correctness."
@@ -1115,7 +1116,7 @@ def _sep_score(
     heuristic_score = _clip_probability((0.55 * base_score) + (0.35 * hidden_score) + (0.10 * sample_variance))
 
     probe_loaded = False
-    final_score = heuristic_score
+    final_score = heuristic_score if len(feature_dicts) > 1 else _clip_probability(heuristic_score / 0.90)
     if probe_bundle is not None:
         vector = _probe_vector(feature_dicts[0], len(feature_dicts), feature_var)
         model = probe_bundle["model"]
@@ -1141,11 +1142,12 @@ def _sep_score(
             "risk": round(layer_dispersion * 100.0, 1),
             "explanation": "Greater disagreement across selected hidden layers increases SEP-inspired risk.",
         },
-        {
+    ]
+    if len(feature_dicts) > 1:
+        sep_sub_signals.append({
             "signal": "Cross-sample feature variance",
             "value": round(feature_var, 4),
             "risk": round(sample_variance * 100.0, 1),
-            "explanation": "When multiple sampled answers are provided, feature variance across them acts as an instability cue.",
-        },
-    ]
+            "explanation": "Large differences between the model features of supplied alternatives indicate instability.",
+        })
     return _clip_probability(final_score), sep_sub_signals, probe_loaded

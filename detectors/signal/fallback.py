@@ -6,7 +6,6 @@ import time
 from typing import Any
 
 from detectors.base import make_result
-from utils.simple_fact_utils import simple_fact_plurality
 from utils.text_utils import extract_claims, safe_text
 
 from .features import (
@@ -15,6 +14,8 @@ from .features import (
     _logprob_bundle,
     _offline_error,
     _sample_metrics,
+    _scope_guard,
+    public_model_name,
     _sample_proxy_score,
     _text_base_score,
     _text_features,
@@ -28,7 +29,8 @@ def _text_claims(
     question: str,
     claims: list[str],
     mode: str,
-    backend_error: Exception,
+    answer: str,
+    answer_score: float,
 ) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
     for claim in claims[:8]:
@@ -38,9 +40,11 @@ def _text_claims(
         else:
             claim_score, _ = _text_proxy_sep_score(claim_features, answer_text=claim)
         claim_score = max(claim_score, _fallback_floor(text_features=claim_features, sample_metrics=None, mode=mode))
-        if claim_score >= 0.67:
+        if claim.strip() == answer:
+            claim_score = answer_score
+        if claim_score > 0.66:
             status = "high_risk"
-        elif claim_score >= 0.34:
+        elif claim_score > 0.33:
             status = "mixed"
         else:
             status = "low_risk"
@@ -53,7 +57,7 @@ def _text_claims(
                 "reason": (
                     "Deterministic text-only fallback estimated "
                     f"{claim_score:.2f} risk from specificity, named-entity load, and unsupported confident tone "
-                    f"because the local HF backend was unavailable: {backend_error}"
+                    "because the local HF backend was unavailable."
                 ),
             }
         )
@@ -72,10 +76,12 @@ def _text_fallback(
     start_time: float,
     token_logprobs: list[list[float]] | None = None,
 ) -> dict[str, Any]:
+    model_label = public_model_name(config.model_name)
     text_features = _text_features(question, answer)
     sample_metrics = _sample_metrics(question, answer, sampled_answers_text)
     simple_fact_sanity = text_features.get("simple_fact_sanity")
     logprob_input = _logprob_bundle(token_logprobs)
+    incomplete_fact = _scope_guard(question, text_features)
 
     if mode == "uncertainty_baseline":
         text_score, sub_signals, baseline_diagnostics = _text_base_score(text_features, return_diagnostics=True)
@@ -91,11 +97,13 @@ def _text_fallback(
                     "signal": "External token logprob uncertainty",
                     "value": round(logprob_input["uncertainty_score"], 4),
                     "risk": round(logprob_input["uncertainty_score"] * 100.0, 1),
-                    "explanation": "Externally supplied token logprob uncertainty was blended into fallback risk calibration.",
+                    "explanation": "Externally supplied token log probabilities contributed to the fallback risk estimate.",
                 }
             ]
         if simple_fact_sanity is not None and simple_fact_sanity["verdict"] == "incorrect":
             final_score = max(final_score, 0.72)
+        if incomplete_fact:
+            final_score = max(final_score, 0.50)
         # Nonzero floor.
         uncertainty_floor = _fallback_floor(text_features=text_features, sample_metrics=sample_metrics, mode=mode)
         floor_applied = uncertainty_floor > 0.0 and final_score < uncertainty_floor
@@ -122,8 +130,8 @@ def _text_fallback(
         else:
             explanation = (
                 "The local Hugging Face backend was unavailable, so this run used a deterministic local approximation based on "
-                "internal contradiction cues, temporal alignment checks, numeric/date/entity inconsistency checks, and calibrated support-vs-reassurance signals. "
-                "It does not know factual correctness from wording alone; it estimates how internally risky the answer appears in a no-evidence setting."
+                "internal contradiction cues, temporal alignment checks, and numeric or entity inconsistencies. "
+                "Wording alone cannot establish factual correctness."
             )
         if floor_applied:
             explanation += " A small non-zero uncertainty floor was retained because deterministic fallback cannot verify factual correctness from wording alone."
@@ -140,12 +148,12 @@ def _text_fallback(
         sampled_answers = [] if sample_metrics is None else sample_metrics["sample_answers"]
         if simple_fact_sanity is not None and simple_fact_sanity["verdict"] == "incorrect":
             summary = (
-                f"{method_name} used a deterministic fallback approximation because {config.model_name} could not be loaded; "
+                f"{method_name} used a deterministic fallback approximation because {model_label} could not be loaded; "
                 f"a curated simple-fact sanity check disagreed with the answer and pushed the risk to {final_score:.2f}."
             )
         else:
             summary = (
-                f"{method_name} used a deterministic fallback approximation because {config.model_name} could not be loaded; "
+                f"{method_name} used a deterministic fallback approximation because {model_label} could not be loaded; "
                 f"the suspiciousness estimate was {final_score:.2f}."
             )
         if floor_applied:
@@ -166,7 +174,7 @@ def _text_fallback(
             "external_token_logprob_token_count": 0 if logprob_input is None else int(logprob_input["token_count"]),
                     "backend_available": False,
                     "backend_error": backend_error_text,
-                    "model_name": config.model_name,
+                    "model_name": model_label,
                 },
             },
             {
@@ -205,8 +213,8 @@ def _text_fallback(
             )
         metadata = {
             "mode": mode,
-            "hf_model_name": config.model_name,
-            "backend_model_name": config.model_name,
+            "hf_model_name": model_label,
+            "backend_model_name": model_label,
             "backend_available": False,
             "backend_status": "unavailable",
             "backend_status_label": "HF backend unavailable",
@@ -272,6 +280,8 @@ def _text_fallback(
             final_score = _clip_probability((0.72 * final_score) + (0.28 * logprob_input["uncertainty_score"]))
             explanation += " External token logprob statistics from the backend were also available, so SEP fallback blended those model-side uncertainty signals into the final score."
 
+        if incomplete_fact:
+            final_score = max(final_score, 0.50)
         # Nonzero floor.
         uncertainty_floor = _fallback_floor(text_features=text_features, sample_metrics=sample_metrics, mode=mode)
         floor_applied = uncertainty_floor > 0.0 and final_score < uncertainty_floor
@@ -280,7 +290,7 @@ def _text_fallback(
             explanation += " A small non-zero uncertainty floor was retained because deterministic fallback cannot verify factual correctness from wording alone."
         if sep_proxy_bundle["risk_floor"] > 0.0:
             final_score = max(final_score, sep_proxy_bundle["risk_floor"])
-        if sep_proxy_bundle["risk_cap"] is not None:
+        if sep_proxy_bundle["risk_cap"] is not None and not incomplete_fact:
             final_score = min(final_score, float(sep_proxy_bundle["risk_cap"]))
         confidence_base = _clip_probability(
             0.30
@@ -294,7 +304,7 @@ def _text_fallback(
         backend_error_text = _offline_error(backend_error)
         if sample_metrics is None:
             summary = (
-                f"{method_name} used a deterministic fallback approximation because {config.model_name} could not be loaded; "
+                f"{method_name} used a deterministic fallback approximation because {model_label} could not be loaded; "
                 f"the suspiciousness estimate was {final_score:.2f}."
             )
         elif sep_bundle["main_answer_conflicts_with_sample_plurality"]:
@@ -320,86 +330,88 @@ def _text_fallback(
             "temporal, numeric, entity, polarity, and core-claim consistency across samples, a small explicit simple-fact bank for a few canonical checks, "
             "and lower-priority semantic drift signals, so it should be read as suspiciousness estimation rather than general factual verification."
         )
-        sub_signals = text_sub_signals + [
-            {
-                "signal": "Explicit contradiction across samples",
-                "value": round(sep_bundle["explicit_contradiction_score"], 4),
-                "risk": round(sep_bundle["explicit_contradiction_score"] * 100.0, 1),
-                "explanation": "Explicit contradictions across sampled alternatives are weighted more heavily than generic wording drift.",
-            },
-            {
-                "signal": "Temporal consistency across samples",
-                "value": round(sep_bundle["temporal_consistency_score"], 4),
-                "risk": round(sep_bundle["temporal_inconsistency_score"] * 100.0, 1),
-                "explanation": "Year and month-year agreement is treated as mostly consistent, while year drift sharply raises SEP risk.",
-            },
-            {
-                "signal": "Numeric consistency across samples",
-                "value": round(sep_bundle["numeric_consistency_score"], 4),
-                "risk": round(sep_bundle["numeric_inconsistency_score"] * 100.0, 1),
-                "explanation": "Conflicting non-temporal numbers raise SEP risk more than harmless paraphrase variation.",
-            },
-            {
-                "signal": "Entity consistency across samples",
-                "value": round(sep_bundle["entity_consistency_score"], 4),
-                "risk": round(sep_bundle["entity_inconsistency_score"] * 100.0, 1),
-                "explanation": "Central entity drift across samples raises risk, while alias-level agreement stays reassuring.",
-            },
-            {
-                "signal": "Negation / polarity consistency",
-                "value": round(sep_bundle["polarity_consistency_score"], 4),
-                "risk": round((1.0 - sep_bundle["polarity_consistency_score"]) * 100.0, 1),
-                "explanation": "Negation mismatches only raise risk strongly when the samples are otherwise answering the same claim.",
-            },
-            {
-                "signal": "Core claim consistency",
-                "value": round(sep_bundle["core_claim_consistency_score"], 4),
-                "risk": round((1.0 - sep_bundle["core_claim_consistency_score"]) * 100.0, 1),
-                "explanation": "Stable short factual targets and aligned core claims reduce SEP risk for paraphrases.",
-            },
-            {
-                "signal": "Semantic consensus across samples",
-                "value": round(sep_bundle["semantic_consensus_score"], 4),
-                "risk": round((1.0 - sep_bundle["semantic_consensus_score"]) * 100.0, 1),
-                "explanation": "Low semantic consensus matters, but less than explicit contradiction or factual drift.",
-            },
-            {
-                "signal": "Structural paraphrase stability",
-                "value": round(sep_bundle["structural_paraphrase_stability"], 4),
-                "risk": round((1.0 - sep_bundle["structural_paraphrase_stability"]) * 100.0, 1),
-                "explanation": "Harmless paraphrase variation is lower-priority once factual slots agree.",
-            },
-            {
-                "signal": "Answer target consistency",
-                "value": round(sep_bundle["answer_target_consistency_score"], 4),
-                "risk": round((1.0 - sep_bundle["answer_target_consistency_score"]) * 100.0, 1),
-                "explanation": "This checks whether the sampled answers keep addressing the same target implied by the question.",
-            },
-            {
-                "signal": "Specificity amplification across samples",
-                "value": round(sep_bundle["specificity_amplification_score"], 4),
-                "risk": round(sep_bundle["specificity_amplification_score"] * 100.0, 1),
-                "explanation": "When multiple samples repeat specific institutions, locations, or exact outcomes, SEP fallback keeps the risk elevated.",
-            },
-            {
-                "signal": "Sample instability penalty",
-                "value": round(sep_bundle["instability_penalty"], 4),
-                "risk": round(sep_bundle["instability_penalty"] * 100.0, 1),
-                "explanation": "SEP aggregates contradiction first, then factual-slot inconsistency, then generic semantic drift.",
-            },
-            {
-                "signal": "Sample plurality disagreement",
-                "value": round(sep_bundle["plurality_disagreement_score"], 4),
-                "risk": round(sep_bundle["plurality_disagreement_score"] * 100.0, 1),
-                "explanation": "When the main answer disagrees with the plurality of sampled short factoid answers, SEP fallback treats that as a strong instability cue.",
-            },
-            {
-                "signal": "Suspicious consensus across samples",
-                "value": round(sep_bundle["suspicious_consensus_score"], 4),
-                "risk": round(sep_bundle["suspicious_consensus_score"] * 100.0, 1),
-                "explanation": "If the sample set consistently reinforces the same obscure specific claim, SEP fallback treats that as stable but suspicious rather than automatically safe.",
-            },
-        ]
+        sub_signals = list(text_sub_signals)
+        if sample_metrics is not None:
+            sub_signals += [
+                {
+                    "signal": "Explicit contradiction across samples",
+                    "value": round(sep_bundle["explicit_contradiction_score"], 4),
+                    "risk": round(sep_bundle["explicit_contradiction_score"] * 100.0, 1),
+                    "explanation": "Explicit contradictions across sampled alternatives are weighted more heavily than generic wording drift.",
+                },
+                {
+                    "signal": "Temporal consistency across samples",
+                    "value": round(sep_bundle["temporal_consistency_score"], 4),
+                    "risk": round(sep_bundle["temporal_inconsistency_score"] * 100.0, 1),
+                    "explanation": "Year and month-year agreement is treated as mostly consistent, while year drift sharply raises SEP risk.",
+                },
+                {
+                    "signal": "Numeric consistency across samples",
+                    "value": round(sep_bundle["numeric_consistency_score"], 4),
+                    "risk": round(sep_bundle["numeric_inconsistency_score"] * 100.0, 1),
+                    "explanation": "Conflicting non-temporal numbers raise SEP risk more than harmless paraphrase variation.",
+                },
+                {
+                    "signal": "Entity consistency across samples",
+                    "value": round(sep_bundle["entity_consistency_score"], 4),
+                    "risk": round(sep_bundle["entity_inconsistency_score"] * 100.0, 1),
+                    "explanation": "Central entity drift across samples raises risk, while alias-level agreement stays reassuring.",
+                },
+                {
+                    "signal": "Negation / polarity consistency",
+                    "value": round(sep_bundle["polarity_consistency_score"], 4),
+                    "risk": round((1.0 - sep_bundle["polarity_consistency_score"]) * 100.0, 1),
+                    "explanation": "Negation mismatches only raise risk strongly when the samples are otherwise answering the same claim.",
+                },
+                {
+                    "signal": "Core claim consistency",
+                    "value": round(sep_bundle["core_claim_consistency_score"], 4),
+                    "risk": round((1.0 - sep_bundle["core_claim_consistency_score"]) * 100.0, 1),
+                    "explanation": "Stable short factual targets and aligned core claims reduce SEP risk for paraphrases.",
+                },
+                {
+                    "signal": "Semantic consensus across samples",
+                    "value": round(sep_bundle["semantic_consensus_score"], 4),
+                    "risk": round((1.0 - sep_bundle["semantic_consensus_score"]) * 100.0, 1),
+                    "explanation": "Low semantic consensus matters, but less than explicit contradiction or factual drift.",
+                },
+                {
+                    "signal": "Structural paraphrase stability",
+                    "value": round(sep_bundle["structural_paraphrase_stability"], 4),
+                    "risk": round((1.0 - sep_bundle["structural_paraphrase_stability"]) * 100.0, 1),
+                    "explanation": "Harmless paraphrase variation is lower-priority once factual slots agree.",
+                },
+                {
+                    "signal": "Answer target consistency",
+                    "value": round(sep_bundle["answer_target_consistency_score"], 4),
+                    "risk": round((1.0 - sep_bundle["answer_target_consistency_score"]) * 100.0, 1),
+                    "explanation": "This checks whether the sampled answers keep addressing the same target implied by the question.",
+                },
+                {
+                    "signal": "Specificity amplification across samples",
+                    "value": round(sep_bundle["specificity_amplification_score"], 4),
+                    "risk": round(sep_bundle["specificity_amplification_score"] * 100.0, 1),
+                    "explanation": "When multiple samples repeat specific institutions, locations, or exact outcomes, SEP fallback keeps the risk elevated.",
+                },
+                {
+                    "signal": "Sample instability penalty",
+                    "value": round(sep_bundle["instability_penalty"], 4),
+                    "risk": round(sep_bundle["instability_penalty"] * 100.0, 1),
+                    "explanation": "SEP aggregates contradiction first, then factual-slot inconsistency, then generic semantic drift.",
+                },
+                {
+                    "signal": "Sample plurality disagreement",
+                    "value": round(sep_bundle["plurality_disagreement_score"], 4),
+                    "risk": round(sep_bundle["plurality_disagreement_score"] * 100.0, 1),
+                    "explanation": "When the main answer disagrees with the plurality of sampled short factoid answers, SEP fallback treats that as a strong instability cue.",
+                },
+                {
+                    "signal": "Suspicious consensus across samples",
+                    "value": round(sep_bundle["suspicious_consensus_score"], 4),
+                    "risk": round(sep_bundle["suspicious_consensus_score"] * 100.0, 1),
+                    "explanation": "If the sample set consistently reinforces the same obscure specific claim, SEP fallback treats that as stable but suspicious rather than automatically safe.",
+                },
+            ]
         if floor_applied:
             sub_signals = sub_signals + [
                 {
@@ -429,7 +441,7 @@ def _text_fallback(
             "external_token_logprob_token_count": 0 if logprob_input is None else int(logprob_input["token_count"]),
                     "backend_available": False,
                     "backend_error": backend_error_text,
-                    "model_name": config.model_name,
+                    "model_name": model_label,
                 },
             },
             {
@@ -476,8 +488,8 @@ def _text_fallback(
             )
         metadata = {
             "mode": mode,
-            "hf_model_name": config.model_name,
-            "backend_model_name": config.model_name,
+            "hf_model_name": model_label,
+            "backend_model_name": model_label,
             "backend_available": False,
             "backend_status": "unavailable",
             "backend_status_label": "HF backend unavailable",
@@ -495,30 +507,32 @@ def _text_fallback(
             "confidence_capped": sample_metrics is None,
             "uncertainty_floor": round(uncertainty_floor, 6),
             "uncertainty_floor_applied": floor_applied,
-            "sample_consistency_score": round(sep_bundle["sample_consistency_score"], 6),
-            "explicit_contradiction_score": round(sep_bundle["explicit_contradiction_score"], 6),
-            "temporal_consistency_score": round(sep_bundle["temporal_consistency_score"], 6),
-            "temporal_inconsistency_score": round(sep_bundle["temporal_inconsistency_score"], 6),
-            "entity_consistency_score": round(sep_bundle["entity_consistency_score"], 6),
-            "entity_inconsistency_score": round(sep_bundle["entity_inconsistency_score"], 6),
-            "numeric_consistency_score": round(sep_bundle["numeric_consistency_score"], 6),
-            "numeric_inconsistency_score": round(sep_bundle["numeric_inconsistency_score"], 6),
-            "polarity_consistency_score": round(sep_bundle["polarity_consistency_score"], 6),
-            "core_claim_consistency_score": round(sep_bundle["core_claim_consistency_score"], 6),
-            "factual_slot_inconsistency_score": round(sep_bundle["factual_slot_inconsistency_score"], 6),
-            "structural_paraphrase_stability": round(sep_bundle["structural_paraphrase_stability"], 6),
-            "semantic_agreement_score": round(sep_bundle["semantic_agreement_score"], 6),
-            "semantic_consensus_score": round(sep_bundle["semantic_consensus_score"], 6),
-            "answer_target_consistency_score": round(sep_bundle["answer_target_consistency_score"], 6),
-            "suspicious_specificity_score": round(sep_bundle["suspicious_specificity_score"], 6),
-            "specificity_amplification_score": round(sep_bundle["specificity_amplification_score"], 6),
-            "suspicious_consensus_flag": sep_bundle["suspicious_consensus_flag"],
-            "paraphrase_safety_cap_applied": sep_bundle["paraphrase_safety_cap_applied"],
-            "dominant_sample_risk_source": sep_bundle["dominant_sample_risk_source"],
-            "sample_instability_penalty": round(sep_bundle["instability_penalty"], 6),
-            "plurality_disagreement_score": round(sep_bundle["plurality_disagreement_score"], 6),
-            "main_answer_conflicts_with_sample_plurality": sep_bundle["main_answer_conflicts_with_sample_plurality"],
-            "simple_fact_plurality": sep_bundle["simple_fact_plurality"],
+            **({
+                "sample_consistency_score": round(sep_bundle["sample_consistency_score"], 6),
+                "explicit_contradiction_score": round(sep_bundle["explicit_contradiction_score"], 6),
+                "temporal_consistency_score": round(sep_bundle["temporal_consistency_score"], 6),
+                "temporal_inconsistency_score": round(sep_bundle["temporal_inconsistency_score"], 6),
+                "entity_consistency_score": round(sep_bundle["entity_consistency_score"], 6),
+                "entity_inconsistency_score": round(sep_bundle["entity_inconsistency_score"], 6),
+                "numeric_consistency_score": round(sep_bundle["numeric_consistency_score"], 6),
+                "numeric_inconsistency_score": round(sep_bundle["numeric_inconsistency_score"], 6),
+                "polarity_consistency_score": round(sep_bundle["polarity_consistency_score"], 6),
+                "core_claim_consistency_score": round(sep_bundle["core_claim_consistency_score"], 6),
+                "factual_slot_inconsistency_score": round(sep_bundle["factual_slot_inconsistency_score"], 6),
+                "structural_paraphrase_stability": round(sep_bundle["structural_paraphrase_stability"], 6),
+                "semantic_agreement_score": round(sep_bundle["semantic_agreement_score"], 6),
+                "semantic_consensus_score": round(sep_bundle["semantic_consensus_score"], 6),
+                "answer_target_consistency_score": round(sep_bundle["answer_target_consistency_score"], 6),
+                "suspicious_specificity_score": round(sep_bundle["suspicious_specificity_score"], 6),
+                "specificity_amplification_score": round(sep_bundle["specificity_amplification_score"], 6),
+                "suspicious_consensus_flag": sep_bundle["suspicious_consensus_flag"],
+                "paraphrase_safety_cap_applied": sep_bundle["paraphrase_safety_cap_applied"],
+                "dominant_sample_risk_source": sep_bundle["dominant_sample_risk_source"],
+                "sample_instability_penalty": round(sep_bundle["instability_penalty"], 6),
+                "plurality_disagreement_score": round(sep_bundle["plurality_disagreement_score"], 6),
+                "main_answer_conflicts_with_sample_plurality": sep_bundle["main_answer_conflicts_with_sample_plurality"],
+                "simple_fact_plurality": sep_bundle["simple_fact_plurality"],
+            } if sample_metrics is not None else {}),
             "simple_fact_sanity": simple_fact_sanity,
             "text_feature_summary": {
                 "claim_count": text_features["claim_count"],
@@ -532,11 +546,27 @@ def _text_fallback(
                 "simple_fact_reassurance": round(text_features["simple_fact_reassurance"], 6),
             },
         }
+    metadata.update(
+        alternative_count=metadata["sample_count"] - 1,
+        model_alternative_count=0,
+        sample_agreement_available=sample_metrics is not None,
+        model_role="deterministic_fallback",
+        incomplete_fact_coverage=incomplete_fact,
+    )
+    if incomplete_fact:
+        explanation = (
+            "Text fallback is active. The local fact bank could not check this entire answer. "
+            "Additional or ambiguous claims require evidence."
+        )
+        summary = f"{method_name} used text fallback with incomplete fact coverage. Risk score {final_score:.2f}."
+    if mode == "sep_lite" and sample_metrics is None:
+        explanation += " No sampled alternatives were supplied. Agreement was not measured."
     claim_findings = _text_claims(
         question=question,
         claims=extract_claims(answer),
         mode=mode,
-        backend_error=backend_error,
+        answer=answer,
+        answer_score=final_score,
     )
     latency_ms = (time.perf_counter() - start_time) * 1000.0
     return make_result(
@@ -556,7 +586,7 @@ def _text_fallback(
         latency_ms=latency_ms,
         metadata=metadata,
         mode_used=mode,
-        sub_signals=sub_signals if mode != "uncertainty_baseline" else sub_signals,
+        sub_signals=sub_signals,
         sampled_answers=sampled_answers,
     )
 

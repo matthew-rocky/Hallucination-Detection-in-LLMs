@@ -5,6 +5,7 @@ import { BookOpen, Database, FileText, Layers3, Play, Server, ShieldCheck, Shiel
 import { normalizeRiskLabel } from "@/lib/risk";
 import type { MethodInfo, SampleCase } from "@/lib/types";
 import { RiskBadge } from "./RiskBadge";
+import { useDialogFocus } from "@/lib/useDialogFocus";
 
 function preview(text?: string) {
   const compact = (text ?? "").trim().replace(/\s+/g, " ");
@@ -59,6 +60,7 @@ export function SamplePickerPanel({
   onRun: (sample: SampleCase) => void;
   onClose: () => void;
 }) {
+  const dialog = useDialogFocus(open, onClose);
   if (!open) return null;
   const selected = new Set(selectedMethods);
   const methodSpecific = samples.filter((sample) => sample.method_targets?.some((method) => selected.has(method)) || sample.recommended_methods?.some((method) => selected.has(method)));
@@ -68,9 +70,9 @@ export function SamplePickerPanel({
 
   if (!samples.length) {
     return (
-      <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/70 p-4 backdrop-blur-xl">
+      <div {...dialog} aria-label="Sample picker" className="fixed inset-0 z-50 grid place-items-center bg-slate-950/70 p-4 backdrop-blur-xl">
         <div className="glass-panel-ai w-full max-w-3xl rounded-3xl border border-amber-300/25 bg-slate-950/90 p-5 text-amber-100 shadow-2xl">
-          <div className="mb-4 flex justify-end"><button onClick={onClose} className="rounded-full bg-white/10 p-2 text-white hover:bg-white/15"><X size={18} /></button></div>
+          <div className="mb-4 flex justify-end"><button aria-label="Close sample picker" onClick={onClose} className="rounded-full bg-white/10 p-2 text-white hover:bg-white/15"><X size={18} /></button></div>
           <div className="flex gap-3"><Server className="mt-1 shrink-0" /><div><p className="font-semibold">Samples are unavailable</p><p className="mt-2 text-sm leading-6">Start the FastAPI backend to load curated low-risk and high-risk examples.</p><code className="mt-3 block rounded-xl bg-slate-950/70 p-3 text-xs text-cyan-100">python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000</code></div></div>
         </div>
       </div>
@@ -78,11 +80,11 @@ export function SamplePickerPanel({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/70 p-4 backdrop-blur-xl md:p-8">
+    <div {...dialog} aria-label="Sample picker" className="fixed inset-0 z-50 bg-slate-950/70 p-4 backdrop-blur-xl md:p-8">
       <motion.section initial={{ opacity: 0, y: 18, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} className="glass-panel-ai ai-scan-bg mx-auto flex max-h-[calc(100vh-4rem)] w-full max-w-7xl flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-slate-950/[0.88] p-5 shadow-2xl backdrop-blur-2xl">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div><p className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-cyan-200"><BookOpen size={14} /> Sample picker</p><h3 className="mt-1 text-xl font-semibold text-white">Choose a curated detector case</h3></div>
-          <div className="flex items-center gap-3"><p className="text-xs text-slate-500">{methodSpecific.length ? "Filtered to selected method" : "Showing all methods"}</p><button onClick={onClose} className="rounded-full bg-white/10 p-2 text-white hover:bg-white/15"><X size={18} /></button></div>
+          <div className="flex items-center gap-3"><p className="text-xs text-slate-500">{methodSpecific.length ? "Filtered to selected method" : "Showing all methods"}</p><button aria-label="Close sample picker" onClick={onClose} className="rounded-full bg-white/10 p-2 text-white hover:bg-white/15"><X size={18} /></button></div>
         </div>
         <div className="min-h-0 flex-1 overflow-auto pr-1">
           <div className="grid grid-cols-1 gap-5 2xl:grid-cols-2">

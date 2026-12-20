@@ -98,17 +98,24 @@ def _hidden_features(hidden_states: tuple[Any, ...], answer_start: int, layer_sp
         "layer_centroid_dispersion": _centroid_spread(centroids),
     }
 
-def _prepare_model_inputs(tokenizer: Any, question: str, answer: str, config: SignalConfig) -> tuple[list[int], list[int]]:
+def _prepare_model_inputs(tokenizer: Any, question: str, answer: str, config: SignalConfig) -> tuple[list[int], list[int], dict[str, int]]:
     prompt_text = f"Question: {safe_text(question)}\nAnswer:" if safe_text(question) else "Answer:"
     prompt_ids = tokenizer.encode(prompt_text, add_special_tokens=False)
     answer_ids = tokenizer.encode(" " + safe_text(answer), add_special_tokens=False)
     if not answer_ids:
         raise ValueError("The answer could not be tokenized into any model tokens.")
 
-    answer_ids = answer_ids[: config.max_answer_tokens]
-    prompt_budget = max(0, config.max_total_tokens - len(answer_ids))
-    prompt_ids = prompt_ids[-prompt_budget:]
-    return prompt_ids, answer_ids
+    # A causal model requires a preceding prompt position to score the first answer token.
+    if not prompt_ids or config.max_total_tokens < 2 or config.max_answer_tokens < 1:
+        raise ValueError("The token budget must include both prompt and answer tokens.")
+    original_prompt, original_answer = len(prompt_ids), len(answer_ids)
+    answer_ids = answer_ids[: min(config.max_answer_tokens, config.max_total_tokens - 1)]
+    prompt_ids = prompt_ids[-(config.max_total_tokens - len(answer_ids)):]
+    return prompt_ids, answer_ids, {
+        "prompt_tokens_truncated": original_prompt - len(prompt_ids),
+        "answer_tokens_truncated": original_answer - len(answer_ids),
+        "answer_tokens_scored": len(answer_ids),
+    }
 
 
 def run_forward_pass(*, backend: SignalBackend, question: str, answer: str, config: SignalConfig) -> dict[str, Any]:
@@ -117,7 +124,7 @@ def run_forward_pass(*, backend: SignalBackend, question: str, answer: str, conf
 
     tokenizer = backend.tokenizer
     model = backend.model
-    prompt_ids, answer_ids = _prepare_model_inputs(tokenizer, question, answer, config)
+    prompt_ids, answer_ids, coverage = _prepare_model_inputs(tokenizer, question, answer, config)
     input_ids = prompt_ids + answer_ids
     answer_start = len(prompt_ids)
 
@@ -156,6 +163,7 @@ def run_forward_pass(*, backend: SignalBackend, question: str, answer: str, conf
     return {
         "features": features,
         "tokens": token_strings,
+        "token_coverage": coverage,
         "answer_token_count": len(answer_ids),
     }
 

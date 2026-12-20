@@ -1,11 +1,10 @@
 """CoVe-style verification pipeline built on local retrieval."""
 
-from statistics import mean
 import time
 from typing import Any
 
-from detectors.base import make_result, make_unavailable
-from utils.scoring_utils import score_with_conflicts
+from detectors.base import make_result, make_unavailable, prob_to_risk, risk_to_prob
+from utils.scoring_utils import apply_claim_coverage, score_with_conflicts
 from retrieval.chunking import SourceDoc, ingest_docs
 from retrieval.indexing import VectorIndex
 from retrieval.search import classify_grounding
@@ -52,7 +51,7 @@ def _status_rank(status: str) -> int:
     return {"contradicted": 4, "supported": 3, "abstractly_supported": 3, "weakly_supported": 2, "insufficient evidence": 1}.get(status, 0)
 
 
-def _best_grounding(claim: str, compare_claim: str, candidates: list[dict[str, Any]]) -> dict[str, Any]:
+def _best_grounding(claim: str, compare_claim: str, candidates: list[dict[str, Any]], question: str = "") -> dict[str, Any]:
     best_grounding_result: dict[str, Any] | None = None
     best_query = ""
     best_hits: list[dict[str, Any]] = []
@@ -60,7 +59,7 @@ def _best_grounding(claim: str, compare_claim: str, candidates: list[dict[str, A
     for candidate in candidates:
         hits = candidate["hits"]
         # Rank verdicts.
-        grounding = classify_grounding(claim, hits, compare_claim=compare_claim)
+        grounding = classify_grounding(claim, hits, compare_claim=compare_claim, question=question)
         score_key = (
             _status_rank(grounding["status"]),
             -float(grounding["score"]),
@@ -110,11 +109,14 @@ def answer_qs_stage(
         if safe_text(claim_query) != safe_text(item["verification_question"]):
             candidates.append({"query": claim_query, "hits": index.search(claim_query, top_k=top_k)})
 
-        selected = _best_grounding(item["claim"], claim_query, candidates)
+        selected = _best_grounding(item["claim"], claim_query, candidates, question)
         grounding = selected["grounding"]
         best_hit = grounding["best_hit"]
         grounding_status = grounding["status"]
-        if grounding_status in SUPPORT_STATUSES:
+        if grounding_status == "weakly_supported":
+            status = "weakly_supported"
+            independent_answer = "The indexed evidence only partially supports this claim."
+        elif grounding_status in SUPPORT_STATUSES:
             status = "verified"
             independent_answer = (
                 _first_evidence_sent(best_hit["text"]) if best_hit else "Retrieved evidence supports the claim."
@@ -161,11 +163,12 @@ def summary_stage(answered_questions: list[dict[str, Any]]) -> tuple[str, float 
     )
     score = None if risk_score is None else risk_score / 100.0
     verified = sum(1 for item in answered_questions if item["status"] == "verified")
+    partial = sum(1 for item in answered_questions if item["status"] == "weakly_supported")
     contradicted = sum(1 for item in answered_questions if item["status"] == "contradicted")
     unresolved = sum(1 for item in answered_questions if item["status"] == "unresolved")
     summary = (
         f"CoVe-style verification checked {len(answered_questions)} question(s): "
-        f"{verified} verified, {contradicted} contradicted, and {unresolved} unresolved."
+        f"{verified} verified, {partial} partially supported, {contradicted} contradicted, and {unresolved} unresolved."
     )
     confidence = min(0.95, 0.4 + (0.1 * min(len(answered_questions), 5)))
     return summary, score, confidence
@@ -283,6 +286,9 @@ def run_cove_detector(
             }
         )
 
+    risk_score, vq_summary, coverage = apply_claim_coverage(
+        answer, claim_findings, prob_to_risk(score), vq_summary
+    )
     intermediate_steps = [
         {"stage": "draft_answer", "output": draft},
         {"stage": "verification_question_generation", "output": vq_prompts},
@@ -339,7 +345,7 @@ def run_cove_detector(
     return make_result(
         method_name=method_name,
         family=family,
-        score=score,
+        score=risk_to_prob(risk_score),
         confidence=confidence,
         summary=vq_summary,
         explanation=explanation,
@@ -355,6 +361,7 @@ def run_cove_detector(
         impl_status="implemented",
         latency_ms=latency_ms,
         metadata={
+            "claim_coverage": coverage,
             "retrieval_backend": index.embedder.backend_name,
             "document_count": len(documents),
             "chunk_count": len(index.chunks),

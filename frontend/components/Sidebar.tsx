@@ -57,6 +57,7 @@ export function Sidebar({
           return (
             <button
               key={tab.id}
+              aria-current={active ? "page" : undefined}
               onClick={() => onTabChange(tab.id)}
               className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm transition ${
                 active ? "bg-cyan-300 text-slate-950 shadow-glow" : "text-slate-300 hover:bg-white/8 hover:text-white"

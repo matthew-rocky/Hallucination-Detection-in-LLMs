@@ -1,11 +1,10 @@
 """CRITIC-lite detector with real local tool routing and revision."""
 
-from statistics import mean
 import time
 from typing import Any
 
-from detectors.base import make_result, make_unavailable
-from utils.scoring_utils import score_with_conflicts
+from detectors.base import make_result, make_unavailable, risk_to_prob
+from utils.scoring_utils import apply_claim_coverage, score_with_conflicts
 from retrieval.chunking import SourceDoc, ingest_docs
 from retrieval.indexing import VectorIndex
 from retrieval.search import classify_grounding, ground_answer
@@ -85,7 +84,7 @@ def execute_tools_stage(
         claim = route["claim"]
         query = match_claim(claim, question)
         hits = index.search(query, top_k=top_k)
-        grounding = classify_grounding(claim, hits, compare_claim=query)
+        grounding = classify_grounding(claim, hits, compare_claim=query, question=question)
         best_hit = grounding["best_hit"]
         tool_results = [
             {
@@ -140,11 +139,13 @@ def critique_stage(tool_outputs: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 f"Retrieved evidence contradicts the claim. Best evidence says: {_first_sentence(best_hit['text'])}" if best_hit
                 else "Retrieved evidence contradicts the claim."
             )
-        elif numeric_result and numeric_result["status"] == "mismatch":
+        elif grounding_status in SUPPORT_STATUSES and numeric_result and numeric_result["status"] == "mismatch":
             final_status = "contradicted"
             critique = (
                 f"The numeric check disagrees with the claim. {numeric_result['message']}"
             )
+        elif grounding_status == "weakly_supported":
+            critique = "The retrieved evidence provides only partial support for this claim."
         elif grounding_status in SUPPORT_STATUSES:
             critique = "The retrieved evidence supports this claim."
         else:
@@ -239,7 +240,6 @@ def run_critic_detector(
     if second_loop and safe_text(revised_answer) and safe_text(revised_answer) != safe_text(initial_answer):
         second_pass = run_second_loop(revised_answer, question=question, index=index, top_k=top_k)
 
-    score = None if not critiques else score_with_conflicts([item["score"] * 100.0 for item in critiques], [item["status"] for item in critiques]) / 100.0
     confidence = min(0.95, 0.45 + (0.08 * min(len(critiques), 5)))
     latency_ms = (time.perf_counter() - start_time) * 1000.0
 
@@ -314,6 +314,10 @@ def run_critic_detector(
     summary = (
         f"CRITIC-lite routed {len(claims)} claim(s) through local tools and found {contradicted} contradicted and {insufficient} unresolved claim(s) before revising the answer."
     )
+    risk_score = score_with_conflicts(
+        [item["score"] for item in claim_findings], [item["status"] for item in claim_findings]
+    )
+    risk_score, summary, coverage = apply_claim_coverage(answer, claim_findings, risk_score, summary)
     explanation = (
         "Implemented CRITIC-lite workflow with explicit tool routing, real local retrieval, a numeric comparison tool for number-bearing claims, tool-backed critique, answer revision, and an optional second re-check loop."
     )
@@ -324,7 +328,7 @@ def run_critic_detector(
     return make_result(
         method_name=method_name,
         family=family,
-        score=score,
+        score=risk_to_prob(risk_score),
         confidence=confidence,
         summary=summary,
         explanation=explanation,
@@ -340,6 +344,7 @@ def run_critic_detector(
         impl_status="implemented",
         latency_ms=latency_ms,
         metadata={
+            "claim_coverage": coverage,
             "retrieval_backend": index.embedder.backend_name,
             "document_count": len(documents),
             "chunk_count": len(index.chunks),

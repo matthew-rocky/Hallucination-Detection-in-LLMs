@@ -34,7 +34,8 @@ class SignalRuntimeTests(unittest.TestCase):
             self.assertTrue(metadata["backend_status_label"])
             self.assertTrue(metadata["backend_model_name"])
 
-        self.assertLessEqual(baseline["confidence"], 0.52)
+        self.assertIsNone(baseline["confidence"])
+        self.assertLessEqual(baseline["metadata"]["heuristic_indicator"], 0.52)
         self.assertLessEqual(run_internal(
             question=case_by_id("internal_baseline_low_tokyo")["question"],
             answer=case_by_id("internal_baseline_low_tokyo")["answer"],
