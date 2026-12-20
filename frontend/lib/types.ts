@@ -160,6 +160,7 @@ export interface DashboardState extends StudioForm {
 export interface AnalysisHistoryItem extends AnalyzeResponse {
   id: string;
   timestamp: string;
+  input_manifest?: Array<{ field: string; bytes: number; sha256: string | null }>;
   question: string;
   answer: string;
   question_preview: string;

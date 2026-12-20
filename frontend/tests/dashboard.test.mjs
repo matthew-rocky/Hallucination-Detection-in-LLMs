@@ -5,7 +5,17 @@ import {
   classifyClaim, confidenceText, fractionToPoints, getRiskTheme,
   normalizeResult, riskLabelFromScore, riskStats, scoreText
 } from "../lib/risk.ts";
-import { displayRun, exportRun, invalidateRun, recordRun } from "../lib/runs.ts";
+import { displayRun, exportRun, inputManifest, invalidateRun, recordRun } from "../lib/runs.ts";
+
+test("report identifies evidence and upload content without copying private inputs", async () => {
+  const inputs = await inputManifest({ source_text: "abc", evidence_text: "", sampled_answers_text: "abc" },
+    [new File(["abc"], "sensitive-title.txt")]);
+  assert.deepEqual(inputs.map(i => i.field), ["source_text", "sampled_answers_text", "files[0]"]);
+  assert.ok(inputs.every(i => i.bytes === 3 && i.sha256 ===
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+  assert.equal(JSON.stringify(inputs).includes("sensitive-title"), false);
+  assert.notEqual((await inputManifest({ source_text: "xyz" }, []))[0].sha256, inputs[0].sha256);
+});
 
 function result(name, risk) {
   return normalizeResult({ method_name: name, risk_score: risk, available: risk != null, confidence: null });

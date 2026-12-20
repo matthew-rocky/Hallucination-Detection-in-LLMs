@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { analyze, getFields, getHealth, getMethods, getSamplePairs, getSamples, uploadAnalyze } from "@/lib/api";
 import { fallbackFields, fallbackMethods } from "@/lib/methodFallback";
 import { normalizeResult, normalizeRiskLabel } from "@/lib/risk";
-import { displayRun, invalidateRun, recordRun } from "@/lib/runs";
+import { displayRun, inputManifest, invalidateRun, recordRun } from "@/lib/runs";
 import type { AnalysisHistoryItem, AnalyzePayload, DashboardState, SampleCase, StudioForm, TabId } from "@/lib/types";
 import { AnalyzePage } from "./AnalyzePage";
 import { AskStudioPage } from "./AskStudioPage";
@@ -165,6 +165,8 @@ export function AppShell() {
         return;
       }
       const run = recordRun(request, { ...response, results: response.results.map(normalizeResult) });
+      run.input_manifest = await inputManifest(request, files);
+      if (controller.signal.aborted) return;
       setState((s) => ({
         ...displayRun(s, run),
         activeTab: request.mode === "compare" && s.activeTab === "compareDetectors" ? "report" : s.activeTab

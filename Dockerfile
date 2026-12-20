@@ -22,6 +22,12 @@ COPY --chown=user retrieval/ ./retrieval/
 COPY --chown=user data/ ./data/
 COPY --chown=user utils/ ./utils/
 COPY --chown=user ui/ ./ui/
+COPY --chown=user benchmarks/__init__.py benchmarks/check_nli.py ./benchmarks/
+
+# Opt in to downloading and testing the exact verifier while building.
+ARG WITH_NLI=0
+RUN if [ "$WITH_NLI" = "1" ]; then HD_NLI_MODE=required python -m benchmarks.check_nli; fi
+ENV HD_NLI_MODE=cached
 
 EXPOSE 7860
 

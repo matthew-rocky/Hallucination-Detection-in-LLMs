@@ -20,7 +20,6 @@ from methods.source_check import run_source
 from methods.verify_flow import run_verify
 from retrieval.chunking import load_doc_bytes
 from retrieval.indexing import request_index_cache
-from ui.input_forms import UPLOAD_WIDGET_KEY, validate_inputs
 from ui.method_descriptions import (
     FIELD_SPECS,
     METHOD_ORDER,
@@ -30,6 +29,7 @@ from ui.method_descriptions import (
     required_fields_for,
     visible_fields_for,
 )
+from utils.input_validation import validate_analysis_payload
 from utils.text_utils import has_text
 
 
@@ -184,21 +184,6 @@ def normalize_selected_methods(mode: str, selected_methods: list[str]) -> list[s
     if mode == "quick" and len(methods) != 1:
         raise ValueError("Quick mode requires exactly one detector.")
     return methods
-
-
-def validate_analysis_payload(
-    selected_methods: list[str], payload: dict[str, str], uploaded_documents: list | None = None
-) -> list[str]:
-    """Reuse the Streamlit validation rules against a plain dictionary."""
-    state = {
-        "question_input": payload.get("question", ""),
-        "answer_input": payload.get("answer", ""),
-        "source_input": payload.get("source_text", ""),
-        "evidence_input": payload.get("evidence_text", ""),
-        "sampled_answers_input": payload.get("sampled_answers_text", ""),
-        UPLOAD_WIDGET_KEY: uploaded_documents or [],
-    }
-    return validate_inputs(selected_methods, state)
 
 
 def runner_args(method_name: str, payload: dict[str, str], uploaded_documents: list | None = None) -> dict[str, Any]:

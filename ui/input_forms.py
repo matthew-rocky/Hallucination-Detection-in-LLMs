@@ -6,11 +6,11 @@ from data.sample_cases import sample_pairs_for
 from ui.method_descriptions import (
     FIELD_SPECS,
     METHOD_ORDER,
-    method_meta,
     methods_requiring,
     methods_using,
     visible_fields_for,
 )
+from utils.input_validation import validate_analysis_payload
 from utils.text_utils import has_text, safe_text
 
 SESSION_DEFAULTS = {
@@ -316,26 +316,7 @@ def uploaded_text(documents: list) -> str:
 
 
 def validate_inputs(selected_methods: list[str], state: dict) -> list[str]:
-    """Return user-facing validation errors for the current selection."""
-    if not selected_methods:
-        return ["Select at least one method before running the analysis."]
-
-    errors = []
-    if not has_text(state.get("answer_input", "")):
-        errors.append("An LLM answer is required before the analysis can run.")
-
-    visible_fields = set(visible_fields_for(selected_methods))
-    if "source_text" in visible_fields and not has_text(state.get("source_input", "")):
-        errors.append("Source text is required for the selected source-grounded method.")
-
-    if "evidence_text" in visible_fields and not has_text(state.get("evidence_input", "")):
-        evidence_methods = methods_requiring(selected_methods, "evidence_text")
-        methods_needing_text = [
-            method_name
-            for method_name in evidence_methods
-            if not method_meta(method_name).get("supports_uploads")
-        ]
-        if methods_needing_text or not _current_uploads(state):
-            errors.append("Evidence text is required for the selected grounded or verification methods.")
-    return errors
+    """Adapt Streamlit widget values to the shared input contract."""
+    payload = {field: state.get(key, "") for field, key in FIELD_STATE_KEYS.items()}
+    return validate_analysis_payload(selected_methods, payload, _current_uploads(state))
 
