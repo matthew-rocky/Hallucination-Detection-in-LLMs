@@ -90,7 +90,7 @@ def apply_calibration(result: dict) -> dict:
         meta["calibration"] = "unavailable"
         return result
     coverage = [meta.get("token_coverage") or {}, *(meta.get("alternative_token_coverage") or [])]
-    if (meta.get("claim_coverage") or {}).get("unchecked") or meta.get("incomplete_fact_coverage") or any(
+    if (meta.get("nli_coverage") or {}).get("unchecked") or (meta.get("claim_coverage") or {}).get("unchecked") or meta.get("incomplete_fact_coverage") or any(
         row.get("answer_tokens_truncated") or row.get("prompt_tokens_truncated") for row in coverage
     ):
         meta["calibration"] = "incomplete_coverage"

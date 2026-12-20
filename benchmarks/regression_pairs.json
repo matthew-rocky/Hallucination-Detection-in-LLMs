@@ -1,0 +1,282 @@
+[
+  {
+    "category": "Entity",
+    "question": "Which city hosted the fair?",
+    "source": "The fair took place in Boston.",
+    "faithful": "The fair took place in Boston.",
+    "unsupported": "The fair took place in Denver."
+  },
+  {
+    "category": "Entity",
+    "question": "Where was the camera built?",
+    "source": "The camera was built in Japan.",
+    "faithful": "The camera was built in Japan.",
+    "unsupported": "The camera was built in Sweden."
+  },
+  {
+    "category": "Entity",
+    "question": "Who received the grant?",
+    "source": "Nadia received the grant.",
+    "faithful": "Nadia received the grant.",
+    "unsupported": "Farah received the grant."
+  },
+  {
+    "category": "Entity",
+    "question": "Which company acquired Lime?",
+    "source": "Cobalt acquired Lime in March.",
+    "faithful": "Cobalt acquired Lime in March.",
+    "unsupported": "Indigo acquired Lime in March."
+  },
+  {
+    "category": "Entity",
+    "question": "Where is the archive located?",
+    "source": "The archive is located in Ottawa.",
+    "faithful": "The archive is located in Ottawa.",
+    "unsupported": "The archive is located in Toronto."
+  },
+  {
+    "category": "Roles",
+    "question": "Who hired whom?",
+    "source": "Mira hired Leon as a consultant.",
+    "faithful": "Mira hired Leon as a consultant.",
+    "unsupported": "Leon hired Mira as a consultant."
+  },
+  {
+    "category": "Roles",
+    "question": "Who bought the bicycle?",
+    "source": "Diana bought a bicycle from Simon.",
+    "faithful": "Diana bought a bicycle from Simon.",
+    "unsupported": "Simon bought a bicycle from Diana."
+  },
+  {
+    "category": "Roles",
+    "question": "Which team defeated the other?",
+    "source": "The Hawks defeated the Lions in the final.",
+    "faithful": "The Hawks defeated the Lions in the final.",
+    "unsupported": "The Lions defeated the Hawks in the final."
+  },
+  {
+    "category": "Roles",
+    "question": "Who sent the map?",
+    "source": "Leo sent the map to Sarah.",
+    "faithful": "Leo sent the map to Sarah.",
+    "unsupported": "Sarah sent the map to Leo."
+  },
+  {
+    "category": "Roles",
+    "question": "Which company owns the other?",
+    "source": "Redwood owns Birch outright.",
+    "faithful": "Redwood owns Birch outright.",
+    "unsupported": "Birch owns Redwood outright."
+  },
+  {
+    "category": "Weekday",
+    "question": "When is the concert?",
+    "source": "The concert is on Thursday.",
+    "faithful": "The concert is on Thursday.",
+    "unsupported": "The concert is on Friday."
+  },
+  {
+    "category": "Weekday",
+    "question": "When did the team leave?",
+    "source": "The team left on Monday morning.",
+    "faithful": "The team left on Monday morning.",
+    "unsupported": "The team left on Wednesday morning."
+  },
+  {
+    "category": "Weekday",
+    "question": "When is the library closed?",
+    "source": "The library is closed on Sunday.",
+    "faithful": "The library is closed on Sunday.",
+    "unsupported": "The library is closed on Saturday."
+  },
+  {
+    "category": "Weekday",
+    "question": "Which day was the report due?",
+    "source": "The report was due on Tuesday.",
+    "faithful": "The report was due on Tuesday.",
+    "unsupported": "The report was due on Thursday."
+  },
+  {
+    "category": "Weekday",
+    "question": "When did the garden open?",
+    "source": "The garden opened on Friday evening.",
+    "faithful": "The garden opened on Friday evening.",
+    "unsupported": "The garden opened on Monday evening."
+  },
+  {
+    "category": "Relation",
+    "question": "How did revenue change?",
+    "source": "Revenue increased during the spring.",
+    "faithful": "Revenue increased during the spring.",
+    "unsupported": "Revenue decreased during the spring."
+  },
+  {
+    "category": "Relation",
+    "question": "Where is the park relative to the lake?",
+    "source": "The park lies east of the lake.",
+    "faithful": "The park lies east of the lake.",
+    "unsupported": "The park lies west of the lake."
+  },
+  {
+    "category": "Relation",
+    "question": "When did the bus arrive?",
+    "source": "The bus arrived before noon.",
+    "faithful": "The bus arrived before noon.",
+    "unsupported": "The bus arrived after noon."
+  },
+  {
+    "category": "Relation",
+    "question": "Which ticket costs more?",
+    "source": "The blue ticket costs more than the red ticket.",
+    "faithful": "The blue ticket costs more than the red ticket.",
+    "unsupported": "The blue ticket costs less than the red ticket."
+  },
+  {
+    "category": "Relation",
+    "question": "Where is the badge?",
+    "source": "The badge is inside the box.",
+    "faithful": "The badge is inside the box.",
+    "unsupported": "The badge is outside the box."
+  },
+  {
+    "category": "Number",
+    "question": "How many desks were purchased?",
+    "source": "The lab purchased 16 desks.",
+    "faithful": "The lab purchased 16 desks.",
+    "unsupported": "The lab purchased 21 desks."
+  },
+  {
+    "category": "Number",
+    "question": "What year was the library built?",
+    "source": "The library was built in 1998.",
+    "faithful": "The library was built in 1998.",
+    "unsupported": "The library was built in 2003."
+  },
+  {
+    "category": "Number",
+    "question": "How long is the trail?",
+    "source": "The trail is 14 kilometers long.",
+    "faithful": "The trail is 14 kilometers long.",
+    "unsupported": "The trail is 18 kilometers long."
+  },
+  {
+    "category": "Number",
+    "question": "What is the attendance limit?",
+    "source": "The hall admits up to 450 guests.",
+    "faithful": "The hall admits up to 450 guests.",
+    "unsupported": "The hall admits up to 350 guests."
+  },
+  {
+    "category": "Number",
+    "question": "How many finalists were invited?",
+    "source": "The jury invited 7 finalists.",
+    "faithful": "The jury invited 7 finalists.",
+    "unsupported": "The jury invited 9 finalists."
+  },
+  {
+    "category": "Negation",
+    "question": "Did they sell the car?",
+    "source": "The owners did sell the car.",
+    "faithful": "The owners did sell the car.",
+    "unsupported": "The owners did not sell the car."
+  },
+  {
+    "category": "Negation",
+    "question": "Was the station closed?",
+    "source": "The station was not closed.",
+    "faithful": "The station was not closed.",
+    "unsupported": "The station was closed."
+  },
+  {
+    "category": "Negation",
+    "question": "Is parking free?",
+    "source": "Parking is free for visitors.",
+    "faithful": "Parking is free for visitors.",
+    "unsupported": "Parking is not free for visitors."
+  },
+  {
+    "category": "Negation",
+    "question": "Was the permit approved?",
+    "source": "The permit was not approved.",
+    "faithful": "The permit was not approved.",
+    "unsupported": "The permit was approved."
+  },
+  {
+    "category": "Negation",
+    "question": "Can guests borrow books?",
+    "source": "Guests can borrow books.",
+    "faithful": "Guests can borrow books.",
+    "unsupported": "Guests cannot borrow books."
+  },
+  {
+    "category": "Extra claim",
+    "question": "What happened at the opening?",
+    "source": "The gallery opened in May.",
+    "faithful": "The gallery opened in May.",
+    "unsupported": "The gallery opened in May. Visitors received flowers."
+  },
+  {
+    "category": "Extra claim",
+    "question": "What did the club buy?",
+    "source": "The club bought a piano.",
+    "faithful": "The club bought a piano.",
+    "unsupported": "The club bought a piano. A donor paid for shipping."
+  },
+  {
+    "category": "Extra claim",
+    "question": "What did the board do?",
+    "source": "The board approved the budget.",
+    "faithful": "The board approved the budget.",
+    "unsupported": "The board approved the budget. The chair resigned."
+  },
+  {
+    "category": "Extra claim",
+    "question": "What happened to the museum?",
+    "source": "The museum was renovated.",
+    "faithful": "The museum was renovated.",
+    "unsupported": "The museum was renovated. Admission became free."
+  },
+  {
+    "category": "Extra claim",
+    "question": "What did the airline add?",
+    "source": "The airline added flights to Lima.",
+    "faithful": "The airline added flights to Lima.",
+    "unsupported": "The airline added flights to Lima. Passengers received meal vouchers."
+  },
+  {
+    "category": "Paraphrase",
+    "question": "What happened to the plant?",
+    "source": "The plant closed.",
+    "faithful": "The factory shut down.",
+    "unsupported": "The factory reopened."
+  },
+  {
+    "category": "Paraphrase",
+    "question": "What is the cost of entry?",
+    "source": "Admission is free.",
+    "faithful": "Visitors pay nothing to get in.",
+    "unsupported": "Visitors pay a fee to get in."
+  },
+  {
+    "category": "Paraphrase",
+    "question": "What happened to the vote?",
+    "source": "The vote was postponed.",
+    "faithful": "The ballot was put off.",
+    "unsupported": "The ballot went ahead as planned."
+  },
+  {
+    "category": "Paraphrase",
+    "question": "How did the audience respond?",
+    "source": "The audience clapped.",
+    "faithful": "The crowd applauded.",
+    "unsupported": "The crowd booed."
+  },
+  {
+    "category": "Paraphrase",
+    "question": "Did the train run on schedule?",
+    "source": "The train reached the station behind schedule.",
+    "faithful": "The train arrived late.",
+    "unsupported": "The train arrived on time."
+  }
+]

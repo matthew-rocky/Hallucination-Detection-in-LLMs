@@ -2,7 +2,8 @@
 
 import re
 
-from retrieval.search import classify_grounding
+from retrieval.search import classify_grounding, citation_passages
+from detectors.entailment import track_nli
 from utils.grounding_utils import SUPPORT_STATUSES, reliable_cues
 from utils.live_web_retrieval import fetch_wiki_evidence
 from utils.local_retrieval_utils import build_chunk_records, rank_local_chunks
@@ -304,6 +305,7 @@ def _dedupe_records(records: list[dict], id_key: str, text_key: str) -> list[dic
         deduped.append(record)
     return deduped
 
+@track_nli
 def run_verify(
     question: str,
     answer: str,
@@ -578,25 +580,25 @@ def run_verify(
         )
         # Checked claims only.
         claim_records.append({"claim": claim, "status": status, "best_chunk": best_chunk, "retrieved_hits": assessed_chunks})
-        if safe_text(best_chunk.get("text")):
+        for passage in citation_passages(best_chunk, assessed_chunks):
             evidence.append(
                 {
-                    "evidence_id": best_chunk.get("chunk_id"),
-                    "title": best_chunk.get("page_title") or best_chunk.get("source_label", "reference"),
-                    "source_type": best_chunk.get("source_label", "reference"),
-                    "content": best_chunk.get("text", ""),
-                    "score": round(float(best_chunk.get("score", 0.0)), 4),
-                    "metadata": {"retrieval_diagnostic": retrieval_diagnostic, "source_url": best_chunk.get("source_url", "")},
+                    "evidence_id": passage.get("chunk_id"),
+                    "title": passage.get("page_title") or passage.get("source_label", "reference"),
+                    "source_type": passage.get("source_label", "reference"),
+                    "content": passage.get("text", ""),
+                    "score": round(float(passage.get("score", 0.0)), 4),
+                    "metadata": {"retrieval_diagnostic": retrieval_diagnostic, "source_url": passage.get("source_url", "")},
                 }
             )
             citations.append(
                 {
-                    "citation_id": best_chunk.get("chunk_id"),
-                    "title": best_chunk.get("page_title") or best_chunk.get("source_label", "reference"),
-                    "snippet": best_chunk.get("text", ""),
-                    "score": round(float(best_chunk.get("score", 0.0)), 4),
-                    "source_label": best_chunk.get("source_label", "reference"),
-                    "metadata": {"retrieval_diagnostic": retrieval_diagnostic, "source_url": best_chunk.get("source_url", "")},
+                    "citation_id": passage.get("chunk_id"),
+                    "title": passage.get("page_title") or passage.get("source_label", "reference"),
+                    "snippet": passage.get("text", ""),
+                    "score": round(float(passage.get("score", 0.0)), 4),
+                    "source_label": passage.get("source_label", "reference"),
+                    "metadata": {"retrieval_diagnostic": retrieval_diagnostic, "source_url": passage.get("source_url", "")},
                 }
             )
 

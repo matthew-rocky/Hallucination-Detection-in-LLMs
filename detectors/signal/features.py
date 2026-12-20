@@ -121,13 +121,22 @@ def _logprob_bundle(token_logprobs: list[list[float]] | None) -> dict[str, float
         "uncertainty_score": uncertainty_score,
     }
 
-def _split_sample_blocks(sampled_answers_text: str) -> list[str]:
+MAX_SAMPLE_ALTERNATIVES = 16
+
+
+def parse_sampled_answers(sampled_answers_text: str) -> list[str]:
+    """Bound pairwise comparisons without silently selecting a subset of answers."""
     cleaned = safe_text(sampled_answers_text)
     if not cleaned:
         return []
     if BLOCK_SPLIT_RE.search(cleaned):
-        return [block.strip() for block in BLOCK_SPLIT_RE.split(cleaned) if safe_text(block)]
-    return [block.strip() for block in re.split(r"\n\s*\n+", cleaned) if safe_text(block)]
+        blocks = BLOCK_SPLIT_RE.split(cleaned)
+    else:
+        blocks = re.split(r"\n\s*\n+", cleaned)
+    samples = [block.strip() for block in blocks if safe_text(block)]
+    if len(samples) > MAX_SAMPLE_ALTERNATIVES:
+        raise ValueError(f"Provide at most {MAX_SAMPLE_ALTERNATIVES} sampled alternatives. Received {len(samples)}.")
+    return samples
 
 def _main_claim(answer_text: str, question: str) -> str:
     claims = extract_claims(answer_text, max_claims=1)
@@ -499,7 +508,7 @@ def _text_features(question: str, answer: str) -> dict[str, Any]:
     }
 
 def _sample_metrics(question: str, answer: str, sampled_answers_text: str) -> dict[str, Any] | None:
-    raw_samples = _split_sample_blocks(sampled_answers_text)
+    raw_samples = parse_sampled_answers(sampled_answers_text)
     if not raw_samples:
         return None
 

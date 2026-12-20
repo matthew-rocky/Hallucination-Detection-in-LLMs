@@ -45,7 +45,7 @@ from .baseline import (
 from .fallback import _sample_fallback
 from .features import (
     _clip_probability, _offline_error, _sample_metrics, _scope_guard,
-    _split_sample_blocks, _text_base_score, _text_features, public_model_name,
+    _text_base_score, _text_features, parse_sampled_answers, public_model_name,
 )
 from .sep import _sep_explanation_text, _sep_score, _sep_score_bundle
 
@@ -238,7 +238,7 @@ def append_probe_example(
 ) -> dict[str, Any]:
     """Extract SEP-lite features and append them to a JSONL training file."""
     resolved_config = config or SignalConfig()
-    examples = [safe_text(answer)] + _split_sample_blocks(sampled_answers_text)
+    examples = [safe_text(answer)] + parse_sampled_answers(sampled_answers_text)
     feature_records = [
         _extract_features(question=question, answer=item, config=resolved_config)
         for item in examples
@@ -290,6 +290,19 @@ def run_signal_detector(
             metadata={"mode": mode, "model_name": model_label},
         )
 
+    # Check the complete set before loading weights or entering either fallback path.
+    try:
+        supplied_samples = parse_sampled_answers(sampled_answers_text)
+    except ValueError as exc:
+        return make_unavailable(
+            method_name=method_name,
+            family=family,
+            summary=str(exc),
+            explanation="No samples were scored. Reduce the number of alternatives and try again.",
+            evidence_used="No evidence was processed.",
+            limitations="Pairwise agreement is limited to bounded sample sets.",
+            metadata={"mode": mode, "result_origin": "sample_limit"},
+        )
     backend_status = get_signal_status(resolved_config)
     # Text fallback.
     if not backend_status["backend_available"]:
@@ -339,7 +352,7 @@ def run_signal_detector(
             answer=cleaned_answer,
             config=resolved_config,
         )
-        alternatives = _split_sample_blocks(sampled_answers_text) if mode == "sep_lite" else []
+        alternatives = supplied_samples if mode == "sep_lite" else []
         sample_answers = [cleaned_answer] + alternatives
         sample_records = [primary_record]
         for sample in sample_answers[1:4]:

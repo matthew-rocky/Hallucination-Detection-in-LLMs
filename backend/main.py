@@ -18,6 +18,8 @@ from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from backend.schemas import AnalyzeRequest, AnalyzeResponse, HealthResponse, MethodInfo
+from detectors.signal.features import parse_sampled_answers
+from methods.sep_check import METHOD_NAME as SEP_METHOD
 from backend.services.detector_service import (
     DOC_METHODS,
     UploadTooLargeError,
@@ -148,6 +150,8 @@ def _validate_request(payload: AnalyzeRequest) -> None:
         )
     try:
         payload.selected_methods = normalize_selected_methods(payload.mode, payload.selected_methods)
+        if SEP_METHOD in payload.selected_methods:
+            parse_sampled_answers(payload.sampled_answers_text)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

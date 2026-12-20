@@ -40,6 +40,16 @@ COUNT_STATUS_MAP = {
 }
 
 
+def citation_passages(best: dict | None, candidates: list[dict]) -> list[dict]:
+    """Resolve synthesized evidence to the actual source documents it used."""
+    if not best or not safe_text(best.get("text")):
+        return []
+    ids = (best.get("metadata") or {}).get("aggregated_from")
+    if not ids:
+        return [best]
+    return [item for item in candidates if item.get("chunk_id") in ids]
+
+
 def _citation_from_hit(hit: dict) -> dict[str, Any]:
     return {
         "citation_id": hit.get("citation_id") or hit.get("chunk_id"),
@@ -150,14 +160,30 @@ def classify_grounding(
                 "reason": f"Top evidence conflicts with the claim via {cues}.",
             }
 
-    # Bundle weak hits.
-    # Do not turn a neutral NLI finding back into support by re-scoring
-    # the same passage(s) with similarity alone.
-    aggregate_hit = build_aggregate_hit(hits[:4])
+    # Prefer a single directly entailing passage over a speculative bundle.
+    # Never recover support from skipped or neutral rows by similarity alone.
+    nli_active = any(h.get("nli") or h.get("nli_skipped") for h in assessed_hits)
+    bundle_hits = hits[:4]
+    if nli_active:
+        if support_hits:
+            best = max(support_hits, key=lambda h: (
+                h["support_type"] == "entailment", h["grounding_status"] == "supported",
+                h["combined_support"], float(h.get("score", 0.0)),
+            ))
+            return {
+                "status": best["grounding_status"],
+                "score": STATUS_TO_RISK[best["grounding_status"]],
+                "best_hit": best,
+                "supporting_hits": [best],
+                "assessed_hits": assessed_hits,
+                "reason": best["reason"],
+            }
+        bundle_hits = [h for h in assessed_hits if h.get("nli")][:4]
+    aggregate_hit = build_aggregate_hit(bundle_hits) if not nli_active or len(bundle_hits) > 1 else None
     aggregate_assessment = _assess_hit(comparison_text, aggregate_hit, question) if aggregate_hit is not None else None
-    if aggregate_assessment and any(h.get("nli") for h in assessed_hits):
+    if aggregate_assessment and nli_active:
         review_hits([aggregate_assessment], comparison_text)
-        if not aggregate_assessment.get("nli"):
+        if aggregate_assessment.get("support_type") != "entailment":
             aggregate_assessment = None
     if aggregate_assessment and aggregate_assessment["grounding_status"] in SUPPORT_STATUSES:
         status = aggregate_assessment["grounding_status"]
@@ -166,7 +192,7 @@ def classify_grounding(
             "status": status,
             "score": STATUS_TO_RISK[status],
             "best_hit": aggregate_assessment,
-            "supporting_hits": hits[: min(len(hits), 3)],
+            "supporting_hits": bundle_hits,
             "assessed_hits": assessed_hits,
             "reason": reason,
         }
@@ -239,7 +265,7 @@ def ground_answer(
                 "retrieval_query": query,
                 "selected_hit": {
                     k: best_hit.get(k) for k in
-                    ("chunk_id", "title", "source_label", "text", "score", "contradiction_cues", "nli")
+                    ("chunk_id", "title", "source_label", "text", "score", "contradiction_cues", "nli", "nli_skipped")
                 } if best_hit else None,
                 "retrieved_hits": [
                     {
@@ -248,6 +274,7 @@ def ground_answer(
                         "score": hit.get("score"),
                         "grounding_status": hit.get("grounding_status"),
                         "nli": hit.get("nli"),
+                        "nli_skipped": hit.get("nli_skipped"),
                         "support_type": hit.get("support_type"),
                         "contradiction_cues": hit.get("contradiction_cues"),
                         "text": hit.get("text"),

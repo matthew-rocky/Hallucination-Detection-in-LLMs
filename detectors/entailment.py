@@ -3,13 +3,27 @@
 Unlike sentence similarity, this model reads the passage and claim together. There
 is no remote inference. Only public model assets are downloaded in required mode.
 """
-from functools import lru_cache
+from contextvars import ContextVar
+from functools import lru_cache, wraps
 from threading import Lock
 import os
 
 MODEL = "cross-encoder/nli-MiniLM2-L6-H768"
 REVISION = "b95119ce93d3e065de6214e38cd4a97b0f2f2c6d"
 _lock = Lock()
+_coverage: ContextVar[dict | None] = ContextVar("nli_coverage", default=None)
+
+
+def track_nli(function):
+    """Keep coverage local to a single detector invocation, even in comparison mode."""
+    @wraps(function)
+    def run(*args, **kwargs):
+        token = _coverage.set({"checked": 0, "unchecked": 0})
+        try:
+            return function(*args, **kwargs)
+        finally:
+            _coverage.reset(token)
+    return run
 
 
 @lru_cache(maxsize=2)
@@ -47,30 +61,59 @@ def backend_name() -> str:
     return f"{MODEL}@{REVISION}"
 
 
-def predict(premises: list[str], hypothesis: str) -> list[dict[str, float]]:
-    """One batch per claim. Do not use a silently truncated input as evidence."""
+def backend_metadata() -> dict:
+    name = backend_name()
+    counts = _coverage.get()
+    if not counts or name == "rules":
+        return {"nli_backend": name}
+    if not counts["checked"]:
+        name = "rules (NLI not run)"
+    elif counts["unchecked"]:
+        name += " (partial)"
+    return {"nli_backend": name, "nli_coverage": counts.copy()}
+
+
+def predict(premises: list[str], hypothesis: str) -> list[dict[str, float] | None]:
+    """A missing row denotes an overlong pair. An empty list denotes disabled NLI."""
     bundle = get_model()
     if not bundle or not premises:
         return []
     import torch
 
     tokenizer, model, labels = bundle
-    pairs = tokenizer(premises, [hypothesis] * len(premises), padding=True,
-                      truncation=False, return_tensors="pt", verbose=False)
-    if pairs["input_ids"].shape[1] > 512:
-        return []
+    pairs = tokenizer(premises, [hypothesis] * len(premises), padding=False,
+                      truncation=False, verbose=False)
+    limit = min(512, tokenizer.model_max_length)
+    indices = [i for i, ids in enumerate(pairs["input_ids"]) if len(ids) <= limit]
+    rows = [None] * len(premises)
+    if not indices:
+        return rows
+    batch = tokenizer.pad([{k: values[i] for k, values in pairs.items()} for i in indices],
+                          padding=True, return_tensors="pt", verbose=False)
     with torch.inference_mode():
-        probabilities = model(**pairs).logits.softmax(dim=-1).tolist()
-    return [dict(zip(labels, row)) for row in probabilities]
+        probabilities = model(**batch).logits.softmax(dim=-1).tolist()
+    for i, row in zip(indices, probabilities, strict=True):
+        rows[i] = dict(zip(labels, row, strict=True))
+    return rows
 
 
 def review_hits(hits: list[dict], hypothesis: str) -> None:
     """Apply conservative NLI vetoes or corroboration to the top retrieved passages."""
     if not hits or not hypothesis.strip():
         return
-    candidates = hits[:4]
-    rows = predict([h["text"] for h in candidates], hypothesis)
-    for hit, row in zip(candidates, rows):
+    rows = predict([h["text"] for h in hits], hypothesis)
+    if not rows:
+        return
+    counts = _coverage.get()
+    for hit, row in zip(hits, rows, strict=True):
+        if counts is not None:
+            counts["unchecked" if row is None else "checked"] += 1
+        if row is None:
+            hit["nli_skipped"] = "pair_too_long"
+            if not hit["decisive_contradiction"]:
+                hit.update(grounding_status="insufficient evidence", support_type="none",
+                           reason="The untruncated passage and claim exceed the model context.")
+            continue
         hit["nli"] = {k: round(v, 4) for k, v in row.items()}
         if hit["decisive_contradiction"]:
             continue

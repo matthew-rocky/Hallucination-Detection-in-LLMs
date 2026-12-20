@@ -110,6 +110,22 @@ def load_halueval_qa(limit: int | None = 300, offset: int = 0) -> tuple[list[Ben
 
 
 def load_dataset(name: str, limit: int | None, offset: int = 0) -> tuple[list[BenchmarkExample], str]:
+    if name in ("regression", "transfer"):
+        path = Path(__file__).with_name(f"{name}_pairs.json")
+        rows = json.loads(path.read_text(encoding="utf-8"))
+        if limit is not None:
+            rows = rows[:max(0, limit) // 2]
+        examples = []
+        for index, row in enumerate(rows):
+            if row["faithful"].strip().casefold() == row["unsupported"].strip().casefold():
+                raise ValueError(f"Identical candidates in {path.name} at pair {index + 1}")
+            examples.extend(_pair(f"{name}-{index}", name, row["category"], row["question"],
+                                  row["source"], row["faithful"], row["unsupported"]))
+        scope = ("These are known development failures, used to design the rules."
+                 if name == "regression" else
+                 "These authored items were written separately after the original review. "
+                 "They test transfer to new wording and are too small for general accuracy claims.")
+        return examples, f"{len(rows)} {name} pairs, {len(examples)} answers. {scope}"
     if name == "synthetic":
         examples = generate_synthetic_dataset(limit)
         return examples, (

@@ -7,6 +7,7 @@ from detectors.base import make_result, make_unavailable, prob_to_risk, risk_to_
 from retrieval.chunking import SourceDoc, ingest_docs
 from retrieval.indexing import VectorIndex
 from retrieval.search import ground_answer
+from detectors.entailment import track_nli
 from utils.scoring_utils import apply_claim_coverage
 from utils.text_utils import safe_text
 
@@ -61,6 +62,7 @@ def _build_summary(counts: dict[str, int], document_count: int, backend_name: st
     )
 
 
+@track_nli
 def run_retrieval_check(
     *,
     question: str,

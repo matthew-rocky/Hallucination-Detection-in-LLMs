@@ -44,8 +44,7 @@ jobs:
       - name: Check pinned entailment model with a real premise and two hypotheses
         run: |
           python -m benchmarks.check_nli
-          python -m benchmarks.run_benchmark --dataset synthetic --output /tmp/paired_nli.json
-          cat /tmp/paired_nli.md
+          python -m benchmarks.compare_nli --include-external
         env:
           HD_NLI_MODE: required
       - uses: actions/setup-node@v4

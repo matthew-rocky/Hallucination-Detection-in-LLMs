@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from backend import main
 from backend.services.detector_service import METHOD_RUNNERS
+from methods.sep_check import METHOD_NAME as SEP_METHOD, run_sep
 from retrieval.embeddings import TfidfEmbedder
 
 
@@ -76,6 +77,39 @@ class AnalysisAPITests(unittest.TestCase):
         payload = {"answer": FACT, "question": text, "selected_methods": [RETRIEVAL]}
         self.assertEqual(self.client.post("/api/analyze", json=payload).status_code, 413)
         self.assertEqual(self.upload(("a.txt", b"test"), question=text).status_code, 413)
+
+    @patch("detectors.signal.get_signal_status")
+    def test_excessive_sep_samples_fail_before_loading_the_model(self, status):
+        samples = "\n\n---\n\n".join(["Ottawa"] * 17)
+        payload = {"answer": FACT, "selected_methods": [SEP_METHOD], "sampled_answers_text": samples}
+        as_json = self.client.post("/api/analyze", json=payload)
+        as_form = self.upload(
+            ("archive.txt", FACT.encode()), mode="compare",
+            selected_methods=json.dumps([RETRIEVAL, SEP_METHOD]), sampled_answers_text=samples,
+        )
+        for response in (as_json, as_form):
+            self.assertEqual(response.status_code, 422)
+            self.assertIn("at most 16", response.json()["detail"])
+        result = run_sep(question="Where is the archive?", answer=FACT, sampled_answers_text="\n\n".join(["Ottawa"] * 17))
+        self.assertFalse(result["available"])
+        self.assertIsNone(result["risk_score"])
+        self.assertIn("Received 17", result["summary"])
+        status.assert_not_called()
+
+    @patch("detectors.signal.get_signal_status", return_value={"backend_available": False})
+    def test_sep_accepts_all_sixteen_samples_and_both_public_demos(self, _):
+        demos = self.client.get("/api/sample-pairs").json()[SEP_METHOD]
+        examples = [(case["question"], case["answer"], case["answer_samples"]) for case in demos.values()]
+        self.assertEqual(len(examples), 2)
+        examples.append(("Where is the archive?", FACT, "\n\n".join(["Ottawa"] * 16)))
+        for question, answer, samples in examples:
+            response = self.client.post("/api/analyze", json={
+                "question": question, "answer": answer, "selected_methods": [SEP_METHOD],
+                "sampled_answers_text": samples,
+            })
+            data = response.json()
+            self.assertTrue(data["ok"], data)
+        self.assertEqual(data["results"][0]["metadata"]["alternative_count"], 16)
 
     def test_request_size_is_checked_before_parsing_and_on_streaming_bodies(self):
         with patch.object(main, "MAX_REQUEST_OVERHEAD", 32):

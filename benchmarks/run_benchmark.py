@@ -169,7 +169,8 @@ def _provenance(examples: list[BenchmarkExample], limit: int | None) -> dict[str
             packages[name] = None
     return {
         "origin": examples[0].origin,
-        "source": HALUEVAL_QA_URL if examples[0].origin == "halueval_qa" else "benchmarks/fixtures.py",
+        "source": {"halueval_qa": HALUEVAL_QA_URL, "regression": "benchmarks/regression_pairs.json",
+                   "transfer": "benchmarks/transfer_pairs.json"}.get(examples[0].origin, "benchmarks/fixtures.py"),
         "examples_sha256": digest.hexdigest(),
         "requested_limit": limit,
         "n_pairs": len({ex.pair_id for ex in examples}),
@@ -203,6 +204,15 @@ def _format_markdown(payload: dict[str, Any]) -> str:
         confusion = "/".join(str(counts[k]) for k in ("tp", "fp", "fn", "tn")) if counts else "n/a"
         lines.append(f"| {row['method']} | {row['n_evaluated']}/{row['n_examples']} | "
                      f"{row['n_unavailable']} | {row['n_errors']} | {metrics} | {confusion} |")
+    if any(r.get("band_confidence") for r in payload["methods"]):
+        lines.extend(["", "## Confidence on the dashboard decision", "",
+                      "These values measure the estimated probability of a correct Low vs Medium/High decision. "
+                      "The Brier score uses only rows with estimates. Lower is better. A missing estimate is an abstention.",
+                      "", "| Method | Estimates | Coverage | Brier |", "|---|---:|---:|---:|"])
+        for row in payload["methods"]:
+            m = row.get("band_confidence")
+            values = f"{m['n']} | {m['coverage']:.1%} | {m['brier']:.4f}" if m else "0 | 0% | n/a"
+            lines.append(f"| {row['method']} | {values} |")
     lines.extend(["", "## Runtime details", ""])
     for row in payload["methods"]:
         backends = row["backend_counts"]
@@ -213,21 +223,27 @@ def _format_markdown(payload: dict[str, Any]) -> str:
                   "The companion JSON records package versions, backend counts, failures and "
                   "exploratory best F1 on this same sample at 5-point intervals. "
                   "A threshold selected this way needs independent validation."])
+    if payload.get("rerun_note"):
+        lines.extend(["", payload["rerun_note"]])
     return "\n".join(lines) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Evaluate detectors against paired, labeled answers.")
-    parser.add_argument("--dataset", choices=["synthetic", "halueval_qa"], default="synthetic")
+    parser.add_argument("--dataset", choices=["synthetic", "halueval_qa", "regression", "transfer"], default="synthetic")
     parser.add_argument("--offset", type=int, default=0, help="Number of HaluEval pairs to skip.")
-    parser.add_argument("--methods", default="all", help="Comma-separated method names or all.")
+    parser.add_argument("--methods", default="all", help="Comma-separated method names, all or grounded.")
     parser.add_argument("--limit", type=int,
-                        help="First N HaluEval QA rows or N synthetic answers rounded down to whole pairs.")
+                        help="First N HaluEval QA rows or N authored answers rounded down to whole pairs.")
     parser.add_argument("--output", type=Path, help="Summary JSON path. Also writes a sibling .md file.")
     parser.add_argument("--predictions", type=Path, help="Optional separate JSONL path for all predictions.")
     args = parser.parse_args(argv)
-    names = (ALL_METHODS if args.methods.strip().lower() == "all" else
-             list(dict.fromkeys(x.strip() for x in args.methods.split(",") if x.strip())))
+    if args.methods.strip().lower() == "all":
+        names = ALL_METHODS
+    elif args.methods.strip().lower() == "grounded":
+        names = [m for m in ALL_METHODS if m not in ("Internal-Signal Baseline", SEP)]
+    else:
+        names = list(dict.fromkeys(x.strip() for x in args.methods.split(",") if x.strip()))
     unknown = [name for name in names if name not in METHOD_RUNNERS]
     if unknown or not names:
         print(f"Unknown method(s): {unknown}. Available methods: {ALL_METHODS}", file=sys.stderr)

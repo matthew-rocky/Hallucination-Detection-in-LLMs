@@ -15,6 +15,19 @@ from data.sample_cases import SAMPLE_CASES
 
 
 class SyntheticDatasetTests(unittest.TestCase):
+    def test_transfer_and_regression_have_separate_sources_and_complete_pairs(self):
+        used = {x.source_text for x in generate_synthetic_dataset()}
+        for name, expected in [("regression", 40), ("transfer", 18)]:
+            examples, _ = load_dataset(name, None)
+            self.assertEqual(len(examples), expected * 2)
+            for a, b in zip(examples[::2], examples[1::2]):
+                self.assertEqual((a.label, b.label), (0, 1))
+                self.assertEqual((a.question, a.source_text), (b.question, b.source_text))
+                self.assertNotIn(a.source_text, used)
+                used.add(a.source_text)
+                if name == "transfer":
+                    self.assertEqual(len(a.answer.split()), len(b.answer.split()))
+
     def test_generates_labeled_examples(self):
         examples = generate_synthetic_dataset(limit=20)
         self.assertGreater(len(examples), 0)

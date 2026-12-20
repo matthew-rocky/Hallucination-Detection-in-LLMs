@@ -1,0 +1,128 @@
+[
+  {
+    "category": "role_reversal",
+    "question": "Who arranged the tour, and who led it?",
+    "source": "The walking tour was organized by Talia. Jasper served as the guide.",
+    "faithful": "Talia planned the tour and Jasper led the group.",
+    "unsupported": "Jasper planned the tour and Talia led the group."
+  },
+  {
+    "category": "role_reversal",
+    "question": "How did the camera change hands?",
+    "source": "Before the school trip, Hugo borrowed a camera from Inez for the weekend.",
+    "faithful": "Inez lent the camera to Hugo.",
+    "unsupported": "Hugo lent the camera to Inez."
+  },
+  {
+    "category": "role_reversal",
+    "question": "Who beat whom in the final?",
+    "source": "The chess championship ended with Arun losing the last match to Celeste.",
+    "faithful": "Celeste defeated Arun in the final.",
+    "unsupported": "Arun defeated Celeste in the final."
+  },
+  {
+    "category": "role_reversal",
+    "question": "Who interviewed whom for the podcast?",
+    "source": "During the recording, Beatrice asked all the questions and Lionel answered them as the guest.",
+    "faithful": "Beatrice conducted an interview with Lionel.",
+    "unsupported": "Lionel conducted an interview with Beatrice."
+  },
+  {
+    "category": "role_reversal",
+    "question": "What were the two artists responsible for?",
+    "source": "The illustrations in the book are by Nadia. The publisher credits Felix with writing the story.",
+    "faithful": "Felix wrote the text while Nadia drew the pictures.",
+    "unsupported": "Nadia wrote the text while Felix drew the pictures."
+  },
+  {
+    "category": "role_reversal",
+    "question": "Who trained the new technician?",
+    "source": "The lab assigned Ava to teach Robin how to use the microscope. Robin had just joined the team.",
+    "faithful": "Robin received microscope training from Ava.",
+    "unsupported": "Ava received microscope training from Robin."
+  },
+  {
+    "category": "weekday",
+    "question": "When can members collect their keys?",
+    "source": "The club accepts membership forms on Tuesdays and hands out keys on Thursdays.",
+    "faithful": "Members can pick up keys on Thursday.",
+    "unsupported": "Members can pick up keys on Tuesday."
+  },
+  {
+    "category": "weekday",
+    "question": "What day is the outdoor screening now?",
+    "source": "Rain forced the cinema to move its open-air film from Friday to Sunday.",
+    "faithful": "The movie will be shown outdoors on Sunday.",
+    "unsupported": "The movie will be shown outdoors on Friday."
+  },
+  {
+    "category": "weekday",
+    "question": "When will the bakery reopen to customers?",
+    "source": "The bakery is closed through Wednesday for repairs. Its doors will open again the following morning.",
+    "faithful": "Customers can return to the bakery on Thursday.",
+    "unsupported": "Customers can return to the bakery on Wednesday."
+  },
+  {
+    "category": "weekday",
+    "question": "Which day is reserved for beginners?",
+    "source": "The pool offers lessons to experienced swimmers on Saturdays. New swimmers meet on Mondays instead.",
+    "faithful": "The introductory swimming class takes place on Monday.",
+    "unsupported": "The introductory swimming class takes place on Saturday."
+  },
+  {
+    "category": "weekday",
+    "question": "When did the replacement part arrive?",
+    "source": "The mechanic ordered the part on Sunday. The courier delivered it two days later.",
+    "faithful": "The mechanic received the shipment on Tuesday.",
+    "unsupported": "The mechanic received the shipment on Monday."
+  },
+  {
+    "category": "weekday",
+    "question": "On which day does the market sell books?",
+    "source": "Visitors can buy used records at the market every Wednesday. Secondhand books are sold only on Fridays.",
+    "faithful": "The market offers used books on Friday.",
+    "unsupported": "The market offers used books on Wednesday."
+  },
+  {
+    "category": "paraphrase",
+    "question": "How should guests pay for parking?",
+    "source": "The garage accepts coins and banknotes only. Its card readers are out of service.",
+    "faithful": "Guests must pay for parking in cash.",
+    "unsupported": "Guests must pay for parking by card."
+  },
+  {
+    "category": "paraphrase",
+    "question": "How was the audience able to hear the speaker?",
+    "source": "The lecture was delivered in a small room. The speaker used no microphone or other amplification.",
+    "faithful": "The audience heard the speaker without amplification.",
+    "unsupported": "The audience heard the speaker through loudspeakers."
+  },
+  {
+    "category": "paraphrase",
+    "question": "What did the committee decide about the garden proposal?",
+    "source": "The committee voted to postpone a decision about the garden until its next meeting.",
+    "faithful": "The committee delayed its decision on the proposal.",
+    "unsupported": "The committee gave its approval to the proposal."
+  },
+  {
+    "category": "paraphrase",
+    "question": "What happens to visitors arriving without a reservation?",
+    "source": "The restaurant no longer takes walk-ins. Only guests who have booked ahead will be seated.",
+    "faithful": "Guests must reserve a table in advance.",
+    "unsupported": "Guests can get seated without a reservation."
+  },
+  {
+    "category": "paraphrase",
+    "question": "Where did the rescue team find the missing boat?",
+    "source": "At sunrise, the search crew spotted the vessel just beyond the harbour entrance, out at sea.",
+    "faithful": "The boat was located outside the harbour.",
+    "unsupported": "The boat was located inside the harbour."
+  },
+  {
+    "category": "paraphrase",
+    "question": "How has the cost of renting a bicycle changed?",
+    "source": "The bike shop cut its hourly rental fee in half when the summer season ended.",
+    "faithful": "Hiring a bicycle now costs half as much.",
+    "unsupported": "Hiring a bicycle now costs twice as much."
+  }
+]

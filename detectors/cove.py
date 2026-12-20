@@ -7,7 +7,8 @@ from detectors.base import make_result, make_unavailable, prob_to_risk, risk_to_
 from utils.scoring_utils import apply_claim_coverage, score_with_conflicts
 from retrieval.chunking import SourceDoc, ingest_docs
 from retrieval.indexing import VectorIndex
-from retrieval.search import classify_grounding
+from retrieval.search import classify_grounding, citation_passages
+from detectors.entailment import track_nli
 from utils.grounding_utils import SUPPORT_STATUSES
 from utils.revision_utils import make_revision
 from utils.text_utils import match_claim, extract_claims, extract_numbers, safe_text, split_into_sentences
@@ -174,6 +175,7 @@ def summary_stage(answered_questions: list[dict[str, Any]]) -> tuple[str, float 
     return summary, score, confidence
 
 
+@track_nli
 def run_cove_detector(
     *,
     question: str,
@@ -246,27 +248,27 @@ def run_cove_detector(
     # UI rows.
     for item in independent_answers:
         best_hit = item["best_hit"]
-        if best_hit:
+        for passage in citation_passages(best_hit, item["retrieved_hits"]):
             evidence.append(
                 {
-                    "evidence_id": best_hit.get("chunk_id"),
-                    "document_id": best_hit.get("document_id"),
-                    "title": best_hit.get("title"),
-                    "source_type": best_hit.get("source_type") or best_hit.get("source_label"),
-                    "content": best_hit.get("text"),
-                    "score": best_hit.get("score"),
-                    "metadata": dict(best_hit.get("metadata") or {}),
+                    "evidence_id": passage.get("chunk_id"),
+                    "document_id": passage.get("document_id"),
+                    "title": passage.get("title"),
+                    "source_type": passage.get("source_type") or passage.get("source_label"),
+                    "content": passage.get("text"),
+                    "score": passage.get("score"),
+                    "metadata": dict(passage.get("metadata") or {}),
                 }
             )
             citations.append(
                 {
-                    "citation_id": best_hit.get("citation_id") or best_hit.get("chunk_id"),
-                    "document_id": best_hit.get("document_id"),
-                    "title": best_hit.get("title"),
-                    "snippet": best_hit.get("text"),
-                    "score": best_hit.get("score"),
-                    "source_label": best_hit.get("source_label"),
-                    "metadata": dict(best_hit.get("metadata") or {}),
+                    "citation_id": passage.get("citation_id") or passage.get("chunk_id"),
+                    "document_id": passage.get("document_id"),
+                    "title": passage.get("title"),
+                    "snippet": passage.get("text"),
+                    "score": passage.get("score"),
+                    "source_label": passage.get("source_label"),
+                    "metadata": dict(passage.get("metadata") or {}),
                 }
             )
         claim_findings.append(

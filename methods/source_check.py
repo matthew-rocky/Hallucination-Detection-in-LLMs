@@ -1,6 +1,7 @@
 """Source-grounded consistency method."""
 
 from retrieval.search import classify_grounding
+from detectors.entailment import track_nli
 from utils.scoring_utils import (
     apply_claim_coverage,
     score_with_conflicts,
@@ -193,6 +194,7 @@ def _build_explanation(claim_findings: list[dict], backend: str, num_candidates:
     )
 
 
+@track_nli
 def run_source(
     question: str,
     answer: str,
