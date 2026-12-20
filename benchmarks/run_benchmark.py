@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from backend.services.detector_service import METHOD_RUNNERS
+from utils.model_versions import DISTILGPT2_REVISION, MINILM_REVISION
 from benchmarks.datasets import HALUEVAL_QA_CACHE, HALUEVAL_QA_URL, BenchmarkExample, load_dataset
 from benchmarks.metrics import compute_auroc, metrics_at_threshold, sweep_best_threshold
 
@@ -178,6 +179,7 @@ def _provenance(examples: list[BenchmarkExample], limit: int | None) -> dict[str
         "examples_with_extra_samples": sum(bool(ex.sampled_answers_text) for ex in examples),
         "category_counts": dict(Counter(ex.category for ex in examples)),
         "python": platform.python_version(),
+        "default_snapshots": {"distilgpt2": DISTILGPT2_REVISION, "all-MiniLM-L6-v2": MINILM_REVISION},
         "packages": packages,
     }
 

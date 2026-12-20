@@ -4,11 +4,13 @@ from collections import Counter
 from functools import lru_cache
 from threading import Lock
 from dataclasses import dataclass
+import os
 import pickle
 
 import numpy as np
 
 from utils.text_utils import tokenize
+from utils.model_versions import MINILM_REVISION
 
 try:
     from sklearn.feature_extraction.text import TfidfVectorizer
@@ -52,7 +54,9 @@ def _load_encoder(model_name: str):
     """Cache immutable weights only. Indexes and submitted text stay request-local."""
     from sentence_transformers import SentenceTransformer
 
-    return SentenceTransformer(model_name, device="cpu")
+    options = {"revision": MINILM_REVISION} if model_name == "all-MiniLM-L6-v2" else {}
+    return SentenceTransformer(model_name, device="cpu",
+                               local_files_only=os.getenv("HD_HF_LOCAL_ONLY", "0") != "0", **options)
 
 
 class SentenceEmbedder(TextEmbedder):

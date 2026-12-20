@@ -35,7 +35,11 @@
       "scikit-learn": "1.9.0",
       "numpy": "2.4.6"
     },
-    "offset_pairs": 0
+    "offset_pairs": 0,
+    "default_snapshots": {
+      "distilgpt2": "2290a62682d06624634c1f46a6ad5be0f47f38aa",
+      "all-MiniLM-L6-v2": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+    }
   },
   "threshold": 50.0,
   "baselines": [
@@ -72,7 +76,7 @@
       },
       "best_f1_threshold": 0.0,
       "best_f1": 0.6667,
-      "runtime_seconds": 0.001
+      "runtime_seconds": 0.0
     },
     {
       "method": "Ends in a period",
@@ -107,7 +111,7 @@
       },
       "best_f1_threshold": 0.0,
       "best_f1": 0.6667,
-      "runtime_seconds": 0.001
+      "runtime_seconds": 0.0
     },
     {
       "method": "Word count (at least 5)",
@@ -211,6 +215,9 @@
         "implementation_status": {
           "implemented": 48
         },
+        "model_revision": {
+          "2290a62682d06624634c1f46a6ad5be0f47f38aa": 48
+        },
         "sample_count": {
           "1": 48
         }
@@ -232,7 +239,7 @@
       },
       "best_f1_threshold": 0.0,
       "best_f1": 0.6667,
-      "runtime_seconds": 9.543
+      "runtime_seconds": 6.061
     },
     {
       "method": "SEP-Inspired Internal Signal",
@@ -265,6 +272,9 @@
         "implementation_status": {
           "approximate": 48
         },
+        "model_revision": {
+          "2290a62682d06624634c1f46a6ad5be0f47f38aa": 48
+        },
         "sample_count": {
           "3": 8,
           "1": 40
@@ -287,7 +297,7 @@
       },
       "best_f1_threshold": 0.0,
       "best_f1": 0.6667,
-      "runtime_seconds": 3.639
+      "runtime_seconds": 2.172
     },
     {
       "method": "Source-Grounded Consistency",
@@ -328,7 +338,7 @@
       },
       "best_f1_threshold": 0.0,
       "best_f1": 0.6667,
-      "runtime_seconds": 2.184
+      "runtime_seconds": 1.341
     },
     {
       "method": "Retrieval-Grounded Checker",
@@ -372,7 +382,7 @@
       },
       "best_f1_threshold": 0.0,
       "best_f1": 0.6667,
-      "runtime_seconds": 1.999
+      "runtime_seconds": 1.303
     },
     {
       "method": "RAG Grounded Check",
@@ -416,7 +426,7 @@
       },
       "best_f1_threshold": 0.0,
       "best_f1": 0.6667,
-      "runtime_seconds": 1.923
+      "runtime_seconds": 1.276
     },
     {
       "method": "Verification-Based Workflow",
@@ -457,7 +467,7 @@
       },
       "best_f1_threshold": 0.0,
       "best_f1": 0.6667,
-      "runtime_seconds": 0.432
+      "runtime_seconds": 0.342
     },
     {
       "method": "CoVe-Style Verification",
@@ -498,7 +508,7 @@
       },
       "best_f1_threshold": 0.0,
       "best_f1": 0.6667,
-      "runtime_seconds": 2.895
+      "runtime_seconds": 1.743
     },
     {
       "method": "CRITIC-lite Tool Check",
@@ -539,7 +549,7 @@
       },
       "best_f1_threshold": 0.0,
       "best_f1": 0.6667,
-      "runtime_seconds": 2.676
+      "runtime_seconds": 1.749
     }
   ]
 }

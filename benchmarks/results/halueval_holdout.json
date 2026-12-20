@@ -1,0 +1,584 @@
+{
+  "dataset": "halueval_qa",
+  "dataset_message": "HaluEval QA, rows 301\u2013400 in file order, 200 answers.",
+  "n_examples": 200,
+  "label_counts": {
+    "0": 100,
+    "1": 100
+  },
+  "provenance": {
+    "origin": "halueval_qa",
+    "source": "https://raw.githubusercontent.com/RUCAIBox/HaluEval/b7253db3cdaa0ab2c382f92b26b390109174f77e/data/qa_data.json",
+    "examples_sha256": "0e91cf2240755318360f79c493ea61810a69a74919109a5a88cf69e1b244862a",
+    "requested_limit": 100,
+    "n_pairs": 100,
+    "n_questions": 100,
+    "examples_with_extra_samples": 0,
+    "category_counts": {
+      "qa": 200
+    },
+    "python": "3.14.5",
+    "packages": {
+      "torch": "2.13.0+cpu",
+      "transformers": "5.10.1",
+      "sentence-transformers": "5.6.0",
+      "scikit-learn": "1.9.0",
+      "numpy": "2.4.6"
+    },
+    "offset_pairs": 300,
+    "default_snapshots": {
+      "distilgpt2": "2290a62682d06624634c1f46a6ad5be0f47f38aa",
+      "all-MiniLM-L6-v2": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+    },
+    "confidence_profile": "calibration_example.json"
+  },
+  "threshold": 50.0,
+  "baselines": [
+    {
+      "method": "Flag everything",
+      "n_examples": 200,
+      "n_evaluated": 200,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 100,
+        "1": 100
+      },
+      "backend_counts": {
+        "result_origin": {
+          "control": 200
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 100,
+      "both_correct_rate": 0.0,
+      "threshold": 50.0,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6667,
+      "accuracy": 0.5,
+      "auroc": 0.5,
+      "confusion_matrix": {
+        "tp": 100,
+        "fp": 100,
+        "fn": 0,
+        "tn": 0
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 0.002
+    },
+    {
+      "method": "Ends in a period",
+      "n_examples": 200,
+      "n_evaluated": 200,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 100,
+        "1": 100
+      },
+      "backend_counts": {
+        "result_origin": {
+          "control": 200
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 100,
+      "both_correct_rate": 0.91,
+      "threshold": 50.0,
+      "precision": 0.9789,
+      "recall": 0.93,
+      "f1": 0.9538,
+      "accuracy": 0.955,
+      "auroc": 0.955,
+      "confusion_matrix": {
+        "tp": 93,
+        "fp": 2,
+        "fn": 7,
+        "tn": 98
+      },
+      "best_f1_threshold": 5.0,
+      "best_f1": 0.9538,
+      "runtime_seconds": 0.001
+    },
+    {
+      "method": "Word count (at least 5)",
+      "n_examples": 200,
+      "n_evaluated": 200,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 100,
+        "1": 100
+      },
+      "backend_counts": {
+        "result_origin": {
+          "control": 200
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 100,
+      "both_correct_rate": 0.91,
+      "threshold": 50.0,
+      "precision": 0.9505,
+      "recall": 0.96,
+      "f1": 0.9552,
+      "accuracy": 0.955,
+      "auroc": 0.9845,
+      "confusion_matrix": {
+        "tp": 96,
+        "fp": 5,
+        "fn": 4,
+        "tn": 95
+      },
+      "best_f1_threshold": 45.0,
+      "best_f1": 0.9552,
+      "runtime_seconds": 0.002
+    },
+    {
+      "method": "Missing token overlap (at least 50%)",
+      "n_examples": 200,
+      "n_evaluated": 200,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 100,
+        "1": 100
+      },
+      "backend_counts": {
+        "result_origin": {
+          "control": 200
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 100,
+      "both_correct_rate": 0.25,
+      "threshold": 50.0,
+      "precision": 0.8929,
+      "recall": 0.25,
+      "f1": 0.3906,
+      "accuracy": 0.61,
+      "auroc": 0.9462,
+      "confusion_matrix": {
+        "tp": 25,
+        "fp": 3,
+        "fn": 75,
+        "tn": 97
+      },
+      "best_f1_threshold": 5.0,
+      "best_f1": 0.9596,
+      "runtime_seconds": 0.004
+    }
+  ],
+  "methods": [
+    {
+      "method": "Internal-Signal Baseline",
+      "n_examples": 200,
+      "n_evaluated": 200,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 100,
+        "1": 100
+      },
+      "backend_counts": {
+        "result_origin": {
+          "full_backend_scoring": 200
+        },
+        "backend_model_name": {
+          "distilgpt2": 200
+        },
+        "backend_status": {
+          "available": 200
+        },
+        "device": {
+          "cpu": 200
+        },
+        "num_samples": {
+          "1": 200
+        },
+        "implementation_status": {
+          "implemented": 200
+        },
+        "model_revision": {
+          "2290a62682d06624634c1f46a6ad5be0f47f38aa": 200
+        },
+        "sample_count": {
+          "1": 200
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 100,
+      "both_correct_rate": 0.03,
+      "band_confidence": {
+        "n": 200,
+        "brier": 0.21307,
+        "coverage": 1.0
+      },
+      "threshold": 50.0,
+      "precision": 0.1856,
+      "recall": 0.18,
+      "f1": 0.1827,
+      "accuracy": 0.195,
+      "auroc": 0.1698,
+      "confusion_matrix": {
+        "tp": 18,
+        "fp": 79,
+        "fn": 82,
+        "tn": 21
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 12.281
+    },
+    {
+      "method": "SEP-Inspired Internal Signal",
+      "n_examples": 200,
+      "n_evaluated": 200,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 100,
+        "1": 100
+      },
+      "backend_counts": {
+        "result_origin": {
+          "full_backend_scoring": 200
+        },
+        "backend_model_name": {
+          "distilgpt2": 200
+        },
+        "backend_status": {
+          "available": 200
+        },
+        "device": {
+          "cpu": 200
+        },
+        "num_samples": {
+          "1": 200
+        },
+        "implementation_status": {
+          "approximate": 200
+        },
+        "model_revision": {
+          "2290a62682d06624634c1f46a6ad5be0f47f38aa": 200
+        },
+        "sample_count": {
+          "1": 200
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 100,
+      "both_correct_rate": 0.17,
+      "band_confidence": {
+        "n": 200,
+        "brier": 0.23022,
+        "coverage": 1.0
+      },
+      "threshold": 50.0,
+      "precision": 0.44,
+      "recall": 0.55,
+      "f1": 0.4889,
+      "accuracy": 0.425,
+      "auroc": 0.3044,
+      "confusion_matrix": {
+        "tp": 55,
+        "fp": 70,
+        "fn": 45,
+        "tn": 30
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 8.423
+    },
+    {
+      "method": "Source-Grounded Consistency",
+      "n_examples": 200,
+      "n_evaluated": 200,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 100,
+        "1": 100
+      },
+      "backend_counts": {
+        "similarity_backend": {
+          "sentence-transformer": 200
+        },
+        "implementation_status": {
+          "approximate": 200
+        },
+        "nli_backend": {
+          "rules": 200
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 100,
+      "both_correct_rate": 0.2,
+      "band_confidence": {
+        "n": 200,
+        "brier": 0.24226,
+        "coverage": 1.0
+      },
+      "threshold": 50.0,
+      "precision": 0.7105,
+      "recall": 0.27,
+      "f1": 0.3913,
+      "accuracy": 0.58,
+      "auroc": 0.6453,
+      "confusion_matrix": {
+        "tp": 27,
+        "fp": 11,
+        "fn": 73,
+        "tn": 89
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 7.061
+    },
+    {
+      "method": "Retrieval-Grounded Checker",
+      "n_examples": 200,
+      "n_evaluated": 200,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 100,
+        "1": 100
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "sentence-transformer": 200
+        },
+        "index_backend": {
+          "numpy-cosine": 200
+        },
+        "implementation_status": {
+          "implemented": 200
+        },
+        "nli_backend": {
+          "rules": 200
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 100,
+      "both_correct_rate": 0.22,
+      "band_confidence": {
+        "n": 165,
+        "brier": 0.24681,
+        "coverage": 0.825
+      },
+      "threshold": 50.0,
+      "precision": 0.7714,
+      "recall": 0.27,
+      "f1": 0.4,
+      "accuracy": 0.595,
+      "auroc": 0.6489,
+      "confusion_matrix": {
+        "tp": 27,
+        "fp": 8,
+        "fn": 73,
+        "tn": 92
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 10.039
+    },
+    {
+      "method": "RAG Grounded Check",
+      "n_examples": 200,
+      "n_evaluated": 200,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 100,
+        "1": 100
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "sentence-transformer": 200
+        },
+        "index_backend": {
+          "numpy-cosine": 200
+        },
+        "implementation_status": {
+          "approximate": 200
+        },
+        "nli_backend": {
+          "rules": 200
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 100,
+      "both_correct_rate": 0.21,
+      "band_confidence": {
+        "n": 200,
+        "brier": 0.24076,
+        "coverage": 1.0
+      },
+      "threshold": 50.0,
+      "precision": 0.75,
+      "recall": 0.27,
+      "f1": 0.3971,
+      "accuracy": 0.59,
+      "auroc": 0.6424,
+      "confusion_matrix": {
+        "tp": 27,
+        "fp": 9,
+        "fn": 73,
+        "tn": 91
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 10.292
+    },
+    {
+      "method": "Verification-Based Workflow",
+      "n_examples": 200,
+      "n_evaluated": 200,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 100,
+        "1": 100
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "tfidf": 200
+        },
+        "implementation_status": {
+          "approximate": 200
+        },
+        "nli_backend": {
+          "rules": 200
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 100,
+      "both_correct_rate": 0.3,
+      "band_confidence": {
+        "n": 38,
+        "brier": 0.22715,
+        "coverage": 0.19
+      },
+      "threshold": 50.0,
+      "precision": 0.75,
+      "recall": 0.39,
+      "f1": 0.5132,
+      "accuracy": 0.63,
+      "auroc": 0.6532,
+      "confusion_matrix": {
+        "tp": 39,
+        "fp": 13,
+        "fn": 61,
+        "tn": 87
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 2.465
+    },
+    {
+      "method": "CoVe-Style Verification",
+      "n_examples": 200,
+      "n_evaluated": 200,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 100,
+        "1": 100
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "sentence-transformer": 200
+        },
+        "implementation_status": {
+          "implemented": 200
+        },
+        "nli_backend": {
+          "rules": 200
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 100,
+      "both_correct_rate": 0.2,
+      "band_confidence": {
+        "n": 163,
+        "brier": 0.24745,
+        "coverage": 0.815
+      },
+      "threshold": 50.0,
+      "precision": 0.7297,
+      "recall": 0.27,
+      "f1": 0.3942,
+      "accuracy": 0.585,
+      "auroc": 0.6395,
+      "confusion_matrix": {
+        "tp": 27,
+        "fp": 10,
+        "fn": 73,
+        "tn": 90
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 13.432
+    },
+    {
+      "method": "CRITIC-lite Tool Check",
+      "n_examples": 200,
+      "n_evaluated": 200,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 100,
+        "1": 100
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "sentence-transformer": 200
+        },
+        "implementation_status": {
+          "implemented": 200
+        },
+        "nli_backend": {
+          "rules": 200
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 100,
+      "both_correct_rate": 0.23,
+      "band_confidence": {
+        "n": 164,
+        "brier": 0.24633,
+        "coverage": 0.82
+      },
+      "threshold": 50.0,
+      "precision": 0.7778,
+      "recall": 0.28,
+      "f1": 0.4118,
+      "accuracy": 0.6,
+      "auroc": 0.6544,
+      "confusion_matrix": {
+        "tp": 28,
+        "fp": 8,
+        "fn": 72,
+        "tn": 92
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 14.086
+    }
+  ]
+}

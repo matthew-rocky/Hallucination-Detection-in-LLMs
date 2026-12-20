@@ -1,0 +1,438 @@
+{
+  "dataset": "regression",
+  "dataset_message": "40 regression pairs, 80 answers. These are known development failures, used to design the rules.",
+  "n_examples": 80,
+  "label_counts": {
+    "0": 40,
+    "1": 40
+  },
+  "provenance": {
+    "origin": "regression",
+    "source": "benchmarks/regression_pairs.json",
+    "examples_sha256": "bf39e71b4844ae76efbef69bd9aceef2c68c083f7f3221356dfcf728ad79b488",
+    "requested_limit": null,
+    "n_pairs": 40,
+    "n_questions": 40,
+    "examples_with_extra_samples": 0,
+    "category_counts": {
+      "Entity": 10,
+      "Roles": 10,
+      "Weekday": 10,
+      "Relation": 10,
+      "Number": 10,
+      "Negation": 10,
+      "Extra claim": 10,
+      "Paraphrase": 10
+    },
+    "python": "3.14.5",
+    "packages": {
+      "torch": "2.13.0+cpu",
+      "transformers": "5.10.1",
+      "sentence-transformers": "5.6.0",
+      "scikit-learn": "1.9.0",
+      "numpy": "2.4.6"
+    },
+    "offset_pairs": 0,
+    "default_snapshots": {
+      "distilgpt2": "2290a62682d06624634c1f46a6ad5be0f47f38aa",
+      "all-MiniLM-L6-v2": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+    }
+  },
+  "threshold": 50.0,
+  "baselines": [
+    {
+      "method": "Flag everything",
+      "n_examples": 80,
+      "n_evaluated": 80,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 40,
+        "1": 40
+      },
+      "backend_counts": {
+        "result_origin": {
+          "control": 80
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 40,
+      "both_correct_rate": 0.0,
+      "threshold": 50.0,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6667,
+      "accuracy": 0.5,
+      "auroc": 0.5,
+      "confusion_matrix": {
+        "tp": 40,
+        "fp": 40,
+        "fn": 0,
+        "tn": 0
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 0.001
+    },
+    {
+      "method": "Ends in a period",
+      "n_examples": 80,
+      "n_evaluated": 80,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 40,
+        "1": 40
+      },
+      "backend_counts": {
+        "result_origin": {
+          "control": 80
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 40,
+      "both_correct_rate": 0.0,
+      "threshold": 50.0,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6667,
+      "accuracy": 0.5,
+      "auroc": 0.5,
+      "confusion_matrix": {
+        "tp": 40,
+        "fp": 40,
+        "fn": 0,
+        "tn": 0
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 0.001
+    },
+    {
+      "method": "Word count (at least 5)",
+      "n_examples": 80,
+      "n_evaluated": 80,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 40,
+        "1": 40
+      },
+      "backend_counts": {
+        "result_origin": {
+          "control": 80
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 40,
+      "both_correct_rate": 0.05,
+      "threshold": 50.0,
+      "precision": 0.5,
+      "recall": 0.825,
+      "f1": 0.6226,
+      "accuracy": 0.5,
+      "auroc": 0.5972,
+      "confusion_matrix": {
+        "tp": 33,
+        "fp": 33,
+        "fn": 7,
+        "tn": 7
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 0.001
+    },
+    {
+      "method": "Missing token overlap (at least 50%)",
+      "n_examples": 80,
+      "n_evaluated": 80,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 40,
+        "1": 40
+      },
+      "backend_counts": {
+        "result_origin": {
+          "control": 80
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 40,
+      "both_correct_rate": 0.0,
+      "threshold": 50.0,
+      "precision": 0.5,
+      "recall": 0.125,
+      "f1": 0.2,
+      "accuracy": 0.5,
+      "auroc": 0.8078,
+      "confusion_matrix": {
+        "tp": 5,
+        "fp": 5,
+        "fn": 35,
+        "tn": 35
+      },
+      "best_f1_threshold": 5.0,
+      "best_f1": 0.8462,
+      "runtime_seconds": 0.001
+    }
+  ],
+  "methods": [
+    {
+      "method": "Source-Grounded Consistency",
+      "n_examples": 80,
+      "n_evaluated": 80,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 40,
+        "1": 40
+      },
+      "backend_counts": {
+        "similarity_backend": {
+          "sentence-transformer": 80
+        },
+        "implementation_status": {
+          "approximate": 80
+        },
+        "nli_backend": {
+          "rules": 80
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 40,
+      "both_correct_rate": 1.0,
+      "threshold": 50.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "auroc": 1.0,
+      "confusion_matrix": {
+        "tp": 40,
+        "fp": 0,
+        "fn": 0,
+        "tn": 40
+      },
+      "best_f1_threshold": 15.0,
+      "best_f1": 1.0,
+      "runtime_seconds": 5.371
+    },
+    {
+      "method": "Retrieval-Grounded Checker",
+      "n_examples": 80,
+      "n_evaluated": 80,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 40,
+        "1": 40
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "sentence-transformer": 80
+        },
+        "index_backend": {
+          "numpy-cosine": 80
+        },
+        "implementation_status": {
+          "implemented": 80
+        },
+        "nli_backend": {
+          "rules": 80
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 40,
+      "both_correct_rate": 1.0,
+      "threshold": 50.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "auroc": 1.0,
+      "confusion_matrix": {
+        "tp": 40,
+        "fp": 0,
+        "fn": 0,
+        "tn": 40
+      },
+      "best_f1_threshold": 35.0,
+      "best_f1": 1.0,
+      "runtime_seconds": 1.098
+    },
+    {
+      "method": "RAG Grounded Check",
+      "n_examples": 80,
+      "n_evaluated": 80,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 40,
+        "1": 40
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "sentence-transformer": 80
+        },
+        "index_backend": {
+          "numpy-cosine": 80
+        },
+        "implementation_status": {
+          "approximate": 80
+        },
+        "nli_backend": {
+          "rules": 80
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 40,
+      "both_correct_rate": 1.0,
+      "threshold": 50.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "auroc": 1.0,
+      "confusion_matrix": {
+        "tp": 40,
+        "fp": 0,
+        "fn": 0,
+        "tn": 40
+      },
+      "best_f1_threshold": 35.0,
+      "best_f1": 1.0,
+      "runtime_seconds": 1.107
+    },
+    {
+      "method": "Verification-Based Workflow",
+      "n_examples": 80,
+      "n_evaluated": 80,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 40,
+        "1": 40
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "tfidf": 80
+        },
+        "implementation_status": {
+          "approximate": 80
+        },
+        "nli_backend": {
+          "rules": 80
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 40,
+      "both_correct_rate": 1.0,
+      "threshold": 50.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "auroc": 1.0,
+      "confusion_matrix": {
+        "tp": 40,
+        "fp": 0,
+        "fn": 0,
+        "tn": 40
+      },
+      "best_f1_threshold": 20.0,
+      "best_f1": 1.0,
+      "runtime_seconds": 0.176
+    },
+    {
+      "method": "CoVe-Style Verification",
+      "n_examples": 80,
+      "n_evaluated": 80,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 40,
+        "1": 40
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "sentence-transformer": 80
+        },
+        "implementation_status": {
+          "implemented": 80
+        },
+        "nli_backend": {
+          "rules": 80
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 40,
+      "both_correct_rate": 1.0,
+      "threshold": 50.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "auroc": 1.0,
+      "confusion_matrix": {
+        "tp": 40,
+        "fp": 0,
+        "fn": 0,
+        "tn": 40
+      },
+      "best_f1_threshold": 20.0,
+      "best_f1": 1.0,
+      "runtime_seconds": 2.381
+    },
+    {
+      "method": "CRITIC-lite Tool Check",
+      "n_examples": 80,
+      "n_evaluated": 80,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 40,
+        "1": 40
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "sentence-transformer": 80
+        },
+        "implementation_status": {
+          "implemented": 80
+        },
+        "nli_backend": {
+          "rules": 80
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 40,
+      "both_correct_rate": 1.0,
+      "threshold": 50.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "auroc": 1.0,
+      "confusion_matrix": {
+        "tp": 40,
+        "fp": 0,
+        "fn": 0,
+        "tn": 40
+      },
+      "best_f1_threshold": 35.0,
+      "best_f1": 1.0,
+      "runtime_seconds": 1.384
+    }
+  ]
+}

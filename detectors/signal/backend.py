@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from utils.text_utils import safe_text
+from utils.model_versions import DISTILGPT2_REVISION
 
 
 @dataclass(slots=True)
@@ -178,8 +179,9 @@ def load_tokenizer_and_model(
     preferred_device: str,
 ) -> tuple[Any, Any, str]:
     """Instantiate the tokenizer/model pair and place it on a device. Raises on failure."""
-    tokenizer = auto_tokenizer_cls.from_pretrained(model_name, local_files_only=local_files_only)
-    model = auto_model_cls.from_pretrained(model_name, local_files_only=local_files_only)
+    options = {"revision": DISTILGPT2_REVISION} if model_name == "distilgpt2" else {}
+    tokenizer = auto_tokenizer_cls.from_pretrained(model_name, local_files_only=local_files_only, **options)
+    model = auto_model_cls.from_pretrained(model_name, local_files_only=local_files_only, **options)
     if getattr(tokenizer, "pad_token", None) is None and getattr(tokenizer, "eos_token", None) is not None:
         tokenizer.pad_token = tokenizer.eos_token
 

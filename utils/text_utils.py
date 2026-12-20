@@ -622,12 +622,8 @@ def get_st_model():
     """
 
     try:
-        from sentence_transformers import SentenceTransformer
-    except Exception:
-        return None
-
-    try:
-        return SentenceTransformer("all-MiniLM-L6-v2", device="cpu")
+        from retrieval.embeddings import SentenceEmbedder
+        return SentenceEmbedder().model
     except Exception:
         return None
 

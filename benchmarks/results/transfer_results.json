@@ -1,0 +1,433 @@
+{
+  "dataset": "transfer",
+  "dataset_message": "18 transfer pairs, 36 answers. These authored items were written separately after the original review. They test transfer to new wording and are too small for general accuracy claims.",
+  "n_examples": 36,
+  "label_counts": {
+    "0": 18,
+    "1": 18
+  },
+  "provenance": {
+    "origin": "transfer",
+    "source": "benchmarks/transfer_pairs.json",
+    "examples_sha256": "5f2c848a09c8aa7eccd3e778cb141bea0d7230b964c94148ee7705f6857f9fa9",
+    "requested_limit": null,
+    "n_pairs": 18,
+    "n_questions": 18,
+    "examples_with_extra_samples": 0,
+    "category_counts": {
+      "role_reversal": 12,
+      "weekday": 12,
+      "paraphrase": 12
+    },
+    "python": "3.14.5",
+    "packages": {
+      "torch": "2.13.0+cpu",
+      "transformers": "5.10.1",
+      "sentence-transformers": "5.6.0",
+      "scikit-learn": "1.9.0",
+      "numpy": "2.4.6"
+    },
+    "offset_pairs": 0,
+    "default_snapshots": {
+      "distilgpt2": "2290a62682d06624634c1f46a6ad5be0f47f38aa",
+      "all-MiniLM-L6-v2": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+    }
+  },
+  "threshold": 50.0,
+  "baselines": [
+    {
+      "method": "Flag everything",
+      "n_examples": 36,
+      "n_evaluated": 36,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 18,
+        "1": 18
+      },
+      "backend_counts": {
+        "result_origin": {
+          "control": 36
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 18,
+      "both_correct_rate": 0.0,
+      "threshold": 50.0,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6667,
+      "accuracy": 0.5,
+      "auroc": 0.5,
+      "confusion_matrix": {
+        "tp": 18,
+        "fp": 18,
+        "fn": 0,
+        "tn": 0
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 0.0
+    },
+    {
+      "method": "Ends in a period",
+      "n_examples": 36,
+      "n_evaluated": 36,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 18,
+        "1": 18
+      },
+      "backend_counts": {
+        "result_origin": {
+          "control": 36
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 18,
+      "both_correct_rate": 0.0,
+      "threshold": 50.0,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6667,
+      "accuracy": 0.5,
+      "auroc": 0.5,
+      "confusion_matrix": {
+        "tp": 18,
+        "fp": 18,
+        "fn": 0,
+        "tn": 0
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 0.0
+    },
+    {
+      "method": "Word count (at least 5)",
+      "n_examples": 36,
+      "n_evaluated": 36,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 18,
+        "1": 18
+      },
+      "backend_counts": {
+        "result_origin": {
+          "control": 36
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 18,
+      "both_correct_rate": 0.0,
+      "threshold": 50.0,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6667,
+      "accuracy": 0.5,
+      "auroc": 0.5,
+      "confusion_matrix": {
+        "tp": 18,
+        "fp": 18,
+        "fn": 0,
+        "tn": 0
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 0.0
+    },
+    {
+      "method": "Missing token overlap (at least 50%)",
+      "n_examples": 36,
+      "n_evaluated": 36,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 18,
+        "1": 18
+      },
+      "backend_counts": {
+        "result_origin": {
+          "control": 36
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 18,
+      "both_correct_rate": 0.0,
+      "threshold": 50.0,
+      "precision": 0.5,
+      "recall": 0.8333,
+      "f1": 0.625,
+      "accuracy": 0.5,
+      "auroc": 0.4815,
+      "confusion_matrix": {
+        "tp": 15,
+        "fp": 15,
+        "fn": 3,
+        "tn": 3
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 0.001
+    }
+  ],
+  "methods": [
+    {
+      "method": "Source-Grounded Consistency",
+      "n_examples": 36,
+      "n_evaluated": 36,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 18,
+        "1": 18
+      },
+      "backend_counts": {
+        "similarity_backend": {
+          "sentence-transformer": 36
+        },
+        "implementation_status": {
+          "approximate": 36
+        },
+        "nli_backend": {
+          "rules": 36
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 18,
+      "both_correct_rate": 0.0,
+      "threshold": 50.0,
+      "precision": 0.3333,
+      "recall": 0.0556,
+      "f1": 0.0952,
+      "accuracy": 0.4722,
+      "auroc": 0.4583,
+      "confusion_matrix": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 17,
+        "tn": 16
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 5.452
+    },
+    {
+      "method": "Retrieval-Grounded Checker",
+      "n_examples": 36,
+      "n_evaluated": 36,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 18,
+        "1": 18
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "sentence-transformer": 36
+        },
+        "index_backend": {
+          "numpy-cosine": 36
+        },
+        "implementation_status": {
+          "implemented": 36
+        },
+        "nli_backend": {
+          "rules": 36
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 18,
+      "both_correct_rate": 0.0,
+      "threshold": 50.0,
+      "precision": 0.3333,
+      "recall": 0.0556,
+      "f1": 0.0952,
+      "accuracy": 0.4722,
+      "auroc": 0.4614,
+      "confusion_matrix": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 17,
+        "tn": 16
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 0.941
+    },
+    {
+      "method": "RAG Grounded Check",
+      "n_examples": 36,
+      "n_evaluated": 36,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 18,
+        "1": 18
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "sentence-transformer": 36
+        },
+        "index_backend": {
+          "numpy-cosine": 36
+        },
+        "implementation_status": {
+          "approximate": 36
+        },
+        "nli_backend": {
+          "rules": 36
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 18,
+      "both_correct_rate": 0.0,
+      "threshold": 50.0,
+      "precision": 0.3333,
+      "recall": 0.0556,
+      "f1": 0.0952,
+      "accuracy": 0.4722,
+      "auroc": 0.4614,
+      "confusion_matrix": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 17,
+        "tn": 16
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 0.718
+    },
+    {
+      "method": "Verification-Based Workflow",
+      "n_examples": 36,
+      "n_evaluated": 36,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 18,
+        "1": 18
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "tfidf": 36
+        },
+        "implementation_status": {
+          "approximate": 36
+        },
+        "nli_backend": {
+          "rules": 36
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 18,
+      "both_correct_rate": 0.0556,
+      "threshold": 50.0,
+      "precision": 0.4545,
+      "recall": 0.2778,
+      "f1": 0.3448,
+      "accuracy": 0.4722,
+      "auroc": 0.4954,
+      "confusion_matrix": {
+        "tp": 5,
+        "fp": 6,
+        "fn": 13,
+        "tn": 12
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 0.218
+    },
+    {
+      "method": "CoVe-Style Verification",
+      "n_examples": 36,
+      "n_evaluated": 36,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 18,
+        "1": 18
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "sentence-transformer": 36
+        },
+        "implementation_status": {
+          "implemented": 36
+        },
+        "nli_backend": {
+          "rules": 36
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 18,
+      "both_correct_rate": 0.0,
+      "threshold": 50.0,
+      "precision": 0.3333,
+      "recall": 0.0556,
+      "f1": 0.0952,
+      "accuracy": 0.4722,
+      "auroc": 0.4614,
+      "confusion_matrix": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 17,
+        "tn": 16
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 1.048
+    },
+    {
+      "method": "CRITIC-lite Tool Check",
+      "n_examples": 36,
+      "n_evaluated": 36,
+      "n_unavailable": 0,
+      "n_errors": 0,
+      "coverage": 1.0,
+      "evaluated_label_counts": {
+        "0": 18,
+        "1": 18
+      },
+      "backend_counts": {
+        "retrieval_backend": {
+          "sentence-transformer": 36
+        },
+        "implementation_status": {
+          "implemented": 36
+        },
+        "nli_backend": {
+          "rules": 36
+        }
+      },
+      "failure_reasons": {},
+      "n_complete_pairs": 18,
+      "both_correct_rate": 0.0,
+      "threshold": 50.0,
+      "precision": 0.3333,
+      "recall": 0.0556,
+      "f1": 0.0952,
+      "accuracy": 0.4722,
+      "auroc": 0.4614,
+      "confusion_matrix": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 17,
+        "tn": 16
+      },
+      "best_f1_threshold": 0.0,
+      "best_f1": 0.6667,
+      "runtime_seconds": 0.936
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+{
+  "dataset": "HaluEval QA b7253db, rows 1-300",
+  "groups": {
+    "[\"CRITIC-lite Tool Check\",{\"implementation_status\":\"implemented\",\"nli_backend\":\"rules\",\"retrieval_backend\":\"sentence-transformer\"}]": {
+      "High": {
+        "brier": 0.249742,
+        "constant_brier": 0.24505,
+        "p_correct": 0.64103,
+        "train_n": 76,
+        "validated": false,
+        "validation_n": 35
+      },
+      "Low": {
+        "brier": 0.249016,
+        "constant_brier": 0.25096,
+        "p_correct": 0.5541,
+        "train_n": 303,
+        "validated": true,
+        "validation_n": 166
+      }
+    },
+    "[\"CoVe-Style Verification\",{\"implementation_status\":\"implemented\",\"nli_backend\":\"rules\",\"retrieval_backend\":\"sentence-transformer\"}]": {
+      "High": {
+        "brier": 0.247195,
+        "constant_brier": 0.246544,
+        "p_correct": 0.58442,
+        "train_n": 75,
+        "validated": false,
+        "validation_n": 34
+      },
+      "Low": {
+        "brier": 0.248955,
+        "constant_brier": 0.249698,
+        "p_correct": 0.53922,
+        "train_n": 304,
+        "validated": true,
+        "validation_n": 167
+      }
+    },
+    "[\"Internal-Signal Baseline\",{\"backend_model_name\":\"distilgpt2\",\"implementation_status\":\"implemented\",\"model_revision\":\"2290a62682d06624634c1f46a6ad5be0f47f38aa\",\"result_origin\":\"full_backend_scoring\"}]": {
+      "High": {
+        "brier": 0.250977,
+        "constant_brier": 0.279787,
+        "p_correct": 0.46875,
+        "train_n": 30,
+        "validated": true,
+        "validation_n": 12
+      },
+      "Low": {
+        "brier": 0.154322,
+        "constant_brier": 0.172946,
+        "p_correct": 0.20175,
+        "train_n": 112,
+        "validated": true,
+        "validation_n": 63
+      },
+      "Medium": {
+        "brier": 0.228749,
+        "constant_brier": 0.229178,
+        "p_correct": 0.36905,
+        "train_n": 250,
+        "validated": true,
+        "validation_n": 133
+      }
+    },
+    "[\"RAG Grounded Check\",{\"implementation_status\":\"approximate\",\"nli_backend\":\"rules\",\"retrieval_backend\":\"sentence-transformer\"}]": {
+      "High": {
+        "brier": 0.236273,
+        "constant_brier": 0.24015,
+        "p_correct": 0.59794,
+        "train_n": 95,
+        "validated": true,
+        "validation_n": 42
+      },
+      "Low": {
+        "brier": 0.248893,
+        "constant_brier": 0.249288,
+        "p_correct": 0.53535,
+        "train_n": 295,
+        "validated": true,
+        "validation_n": 165
+      }
+    },
+    "[\"Retrieval-Grounded Checker\",{\"implementation_status\":\"implemented\",\"nli_backend\":\"rules\",\"retrieval_backend\":\"sentence-transformer\"}]": {
+      "High": {
+        "brier": 0.25,
+        "constant_brier": 0.246217,
+        "p_correct": 0.625,
+        "train_n": 70,
+        "validated": false,
+        "validation_n": 32
+      },
+      "Low": {
+        "brier": 0.249139,
+        "constant_brier": 0.250627,
+        "p_correct": 0.54662,
+        "train_n": 309,
+        "validated": true,
+        "validation_n": 169
+      }
+    },
+    "[\"SEP-Inspired Internal Signal\",{\"backend_model_name\":\"distilgpt2\",\"implementation_status\":\"approximate\",\"model_revision\":\"2290a62682d06624634c1f46a6ad5be0f47f38aa\",\"multiple_answers\":false,\"result_origin\":\"full_backend_scoring\"}]": {
+      "High": {
+        "brier": 0.123668,
+        "constant_brier": 0.25,
+        "p_correct": 0.17778,
+        "train_n": 43,
+        "validated": true,
+        "validation_n": 21
+      },
+      "Medium": {
+        "brier": 0.248153,
+        "constant_brier": 0.25,
+        "p_correct": 0.54131,
+        "train_n": 349,
+        "validated": true,
+        "validation_n": 186
+      }
+    },
+    "[\"Source-Grounded Consistency\",{\"implementation_status\":\"approximate\",\"nli_backend\":\"rules\",\"similarity_backend\":\"sentence-transformer\"}]": {
+      "High": {
+        "brier": 0.232881,
+        "constant_brier": 0.239174,
+        "p_correct": 0.59794,
+        "train_n": 95,
+        "validated": true,
+        "validation_n": 44
+      },
+      "Low": {
+        "brier": 0.248685,
+        "constant_brier": 0.248797,
+        "p_correct": 0.53177,
+        "train_n": 297,
+        "validated": true,
+        "validation_n": 164
+      }
+    },
+    "[\"Verification-Based Workflow\",{\"implementation_status\":\"approximate\",\"nli_backend\":\"rules\",\"retrieval_backend\":\"tfidf\"}]": {
+      "High": {
+        "brier": 0.240443,
+        "constant_brier": 0.241528,
+        "p_correct": 0.57895,
+        "train_n": 93,
+        "validated": true,
+        "validation_n": 50
+      },
+      "Low": {
+        "brier": 0.246263,
+        "constant_brier": 0.245729,
+        "p_correct": 0.54196,
+        "train_n": 284,
+        "validated": false,
+        "validation_n": 145
+      }
+    }
+  },
+  "version": "band-reliability-v1"
+}
